@@ -29,6 +29,16 @@ ctest --test-dir build                          # x87 unit test only
 cmake -S . -B /tmp/hl -G Ninja -DSSO_SDL=OFF && ninja -C /tmp/hl    # headless; needs gen/
 ```
 
+Android compile check (NDK r27c from `dl.google.com`; compiles only, makes no APK):
+
+```
+cmake -S . -B /tmp/and -G Ninja -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-33 \
+  -DCMAKE_TOOLCHAIN_FILE=$NDK/build/cmake/android.toolchain.cmake \
+  -DSDL2_DIR=/path/to/sdl2-android-install/lib/cmake/SDL2 && ninja -C /tmp/and sso
+```
+
+Build SDL 2.30.11 from source with the same toolchain flags first, and install it.
+
 Run on a **copy** of the game, from a folder **outside the repo**: the game writes saves
 into its folder, and the runtime writes `work/` under the current directory.
 

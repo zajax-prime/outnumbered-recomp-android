@@ -7,8 +7,9 @@ Evidence labels: **Tested** (run in this session), **Read** (from the source),
 ## Verdict
 
 Both goals look practical. Nearly all input passes through two small queues in one
-file, and the generated C already builds and runs as 64-bit ARM code. The parts
-nobody has proven yet are the real Android build and the Thor's bottom screen.
+file, and the whole program already compiles for Android arm64 with no source changes.
+The parts nobody has proven yet are a packaged app on a real device and the Thor's
+bottom screen.
 
 ## Licence
 
@@ -32,8 +33,10 @@ nobody has proven yet are the real Android build and the Thor's bottom screen.
 | Keyboard, X11 to game | Story, sign-in, menus, halls, zapper, Game room, decoder, drill | Tested |
 | Typed answers | Drill: `12` typed for `0+12`, marked correct | Tested |
 | Name entry | Typed a new member name (7-character box) and started a game | Tested |
-| Dispatch misses | No new entries beyond the committed miss list | Tested |
+| Dispatch misses | None recorded in the headless runs (title to halls, walking, zapper). Not checked for rooms, drill or decoder | Partly tested |
 | arm64 code | Cross-built with GCC for aarch64 Linux (headless), run under qemu; six sampled frames, title to menus, byte-identical to x86 | Tested |
+| Android compile | NDK r27c, API 33, arm64: SDL 2.30.11 and the full SDL version of `sso` compile and link unmodified. This is a plain executable, not an app | Tested |
+| Android C library | Headless static build ran 36 s under qemu, title to walking in the halls. All 20 distinct frames sampled also occur in x86 runs | Tested |
 | Sound | Non-silent output on SDL's dummy driver; nobody has listened to it | Partly tested |
 | Math challenges | Not reached here. `NOTES.md` says only Prize is Right is verified | Unverified |
 
@@ -121,7 +124,7 @@ for the project owner to decide.
 | 3 | **File access** (medium) | The runtime uses `fopen`/`opendir` on a real folder, but Android's file picker returns URIs. Saves are written beside the game data | First run: pick the folder, copy to app-private storage, pass that path to `sso_set_game_dir()`. Add save export |
 | 4 | **Pause and resume** (medium) | The game runs on its own thread, so it keeps going when SDL's loop stops. Static state is not reset if the activity restarts in the same process | Park the guest in `recomp_tick()`; release keys; end the process on exit |
 | 5 | **Thread ordering on ARM** (easy, real bug) | `fe_pop_key()`/`fe_pop_raw()` read an entry with no barrier after checking the write index. ARM may reorder these; a stale key is possible. qemu would not reveal it | Acquire/release atomics |
-| 6 | **C library** (easy) | `portable.h` needs `backtrace()`, which Android has only from API 33. Android 13 is API 33, so this affects older devices only | Stub it, as Windows does |
+| 6 | **C library** (easy) | `portable.h` needs `backtrace()`, which Android has only from API 33 (confirmed: API 26 fails). The Thor's Android 13 is API 33 | Stub it, as Windows does |
 | 7 | **Debug output** (easy) | stderr is not visible on Android; miss files go to relative `work/`, which is not writable there | Send to logcat and app storage |
 | 8 | **Audio** (easy, unverified) | SDL2 handles it; the mixer uses only standard C++ and a pull callback. There is already 50 ms of deliberate delay plus a 1024-frame buffer | Listen and measure on the device |
 
@@ -129,20 +132,28 @@ Not blockers:
 
 - **32/64-bit:** guest memory is a byte array with fixed-width types. x86-64 and arm64
   gave identical frames.
-- **Compiler:** Clang is a supported upstream compiler; the only inline assembly is an
+- **Compiler:** NDK Clang 18 builds everything; the only inline assembly is an
   empty barrier. ARM's unsigned plain `char` caused no difference in the qemu run.
 - **Stack:** the 512 MB guest stack is reserved, not used up front, and worked under
-  qemu. Still to be checked on Android; a much smaller one probably suffices.
+  qemu, including with Android's C library. Still to be checked on a device.
 - **Speed:** the guest is capped at 25 M instructions/s, far below what the Thor can do.
 
 ### SDK and NDK here
 
-**Blocked at the time of writing.** `dl.google.com` returned 403 from this
-environment's network policy for the SDK index, the NDK and the command-line tools.
-Google's Maven index, Maven Central, Gradle and the SDL2 source were reachable, and
-Java is installed. So **no Android build has been attempted**; the arm64 result above
-uses GNU/Linux, not Android's C library. Allowing `dl.google.com` should be enough to
-try. No Android device is available here in any case.
+**Yes, both can be downloaded here.** `dl.google.com` was blocked at first (403); the
+owner then allowed it for this environment. NDK r27c downloaded and matched Google's
+published checksum, and `sdkmanager` lists the Android 33 and 34 platforms.
+
+Not done: the SDK platform and build tools were not installed, because that means
+accepting Google's licence, which is the owner's call. So no APK has been built. There
+is no Android device or emulator here, so nothing has run on real Android.
+
+Two failures seen, both about `backtrace()`:
+
+- At API 26 `runtime16.c` does not compile (blocker 6). API 33 is fine.
+- The static test build needed a stub for `dladdr`, and crashed in the watchdog's
+  debug backtrace after the timed run had ended. The stub or static linking may be the
+  cause; that was not proven. Normal play does not use this code.
 
 ## Offer upstream or keep here
 
