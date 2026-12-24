@@ -29,12 +29,19 @@ ctest --test-dir build                          # x87 unit test only
 cmake -S . -B /tmp/hl -G Ninja -DSSO_SDL=OFF && ninja -C /tmp/hl    # headless; needs gen/
 ```
 
-Puzzle test: opens and answers all 800 math problems, about 4 minutes; `--quick` does 80. Run it
+Puzzle test: opens and answers all 3,200 math problems, about 10 minutes; `--quick` does 320. Run it
 after any change to the lifter or runtime. The output holds game screenshots, so keep it outside the repo.
 
 ```
 cmake -S . -B /tmp/probe -G Ninja -DSSO_SDL=OFF -DSSO_PUZZLE_PROBE=ON && ninja -C /tmp/probe
 python3 test/puzzles.py /tmp/probe/sso /path/to/game /tmp/puzzles
+```
+
+Full-game test: 19 runs (a win at every rank, losing, midnight, save and resume, play again, menus),
+about 12 minutes in real time. Same build and same rule about the output. `--only NAME` runs some of them.
+
+```
+python3 test/fullgame.py /tmp/probe/sso /path/to/game /tmp/games
 ```
 
 Android compile check (NDK r27c from `dl.google.com`; compiles only, makes no APK):

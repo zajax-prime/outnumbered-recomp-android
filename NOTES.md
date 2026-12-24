@@ -76,9 +76,8 @@ Builds:
 - Play-test on Windows (window, keyboard, audio).
 - Sound: game has Sound/Music options; PC speaker path from Neptune's
   `audio.cpp` is in place, AdLib unverified for this title.
-- Other 10 puzzle modules are lifted but only Prize is Right is verified. Audit the
-  rest of the game (decoder, Drill for Skill, trophies) for
-  dispatch misses; run `tools/converge.sh` with longer scripted sessions.
+- Puzzles, decoder, Drill for Skill and whole games are tested: see `docs/feasibility.md`,
+  `test/puzzles.py` and `test/fullgame.py`.
 - Leftover Neptune debug hooks in runtime16.c (`SSO_WATCHSS`, `SSO_ENTERLOG`)
   read Neptune DGROUP offsets; harmless, off by default, clean up later.
 - Console window on Windows (build is a console app; handy for logs).

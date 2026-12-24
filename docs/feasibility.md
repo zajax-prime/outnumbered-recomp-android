@@ -33,35 +33,59 @@ bottom screen.
 | Keyboard, X11 to game | Story, sign-in, menus, halls, zapper, Game room, decoder, drill | Tested |
 | Typed answers | Drill: `12` typed for `0+12`, marked correct | Tested |
 | Name entry | Typed a new member name (7-character box) and started a game | Tested |
-| Dispatch misses | None recorded in the headless runs (title to halls, walking, zapper). None in the 800 puzzles either. Not checked for drill or decoder | Partly tested |
+| Dispatch misses | None in the full games, drill, decoder, menus or 3,200 puzzles. The full games reach 496 of 575 functions; the rest are unchecked | Partly tested |
 | arm64 code | Cross-built with GCC for aarch64 Linux (headless), run under qemu; six sampled frames, title to menus, byte-identical to x86 | Tested |
 | Android compile | NDK r27c, API 33, arm64: SDL 2.30.11 and the full SDL version of `sso` compile and link unmodified. This is a plain executable, not an app | Tested |
 | Android C library | Headless static build ran 36 s under qemu, title to walking in the halls. All 20 distinct frames sampled also occur in x86 runs | Tested |
 | Sound | Non-silent output on SDL's dummy driver; nobody has listened to it | Partly tested |
-| Math challenges | All 800 possible problems open, draw and accept the right answer (see below) | Tested |
+| Math challenges | All 3,200 possible problems open, draw and accept the right answer (see below) | Tested |
+| Full games | Won from start to finish at all 8 ranks, headless, by a scripted player (see below) | Tested |
 
 One known gap: the lifter reports 1 unresolved call target (`far_13F1_0004`).
 Upstream explains it as data decoded as code.
 
 ### Math challenges (2026-12-24)
 
-There are 10 puzzle types, each with 2 variants and 4 levels, and the game reseeds its random
-numbers with 1-10 before each one. That makes 800 problems, and `test/puzzles.py` opens and
+There are 10 puzzle types, each with 2 variants and 4 kinds of sum (add, subtract, multiply,
+divide). The game reseeds its random numbers with 1-10 before each one, and makes one more random
+choice of 4. That makes 3,200 problems, and `test/puzzles.py` opens and
 answers every one of them through the game's own code.
 
 - **Bug found and fixed:** Equipment List hung the game half-way through drawing its table. The
   lifter read a jump table inside the puzzle's drawing module as instructions and lost the code
   after it. Only that module has such a table. Fixed in `lift_modules` (`tools/lift_full.py`).
-- **Right answer:** 800/800 marked correct. In 160 of them a wrong answer came first, and in
-  another 160 the on-screen calculator worked the answer out (an add and subtract; `*` and `/`
+- **Right answer:** 3,200/3,200 marked correct. In 640 of them a wrong answer came first, and in
+  another 640 the on-screen calculator worked the answer out (an add and subtract; `*` and `/`
   were not tried).
-- **Three wrong answers:** 80/80 (each type, variant and level) gave both hints, then the answer.
+- **Three wrong answers:** 80/80 (each type, variant and kind of sum) gave both hints, then the answer.
 - **Against the original:** `SSO.EXE` in DOSBox 0.74-3 (EGA) on 160 of the same problems, covering
-  every type, variant and level: same answers, and question screens identical pixel for pixel
+  every type, variant and kind of sum: same answers, and question screens identical pixel for pixel
   except the blinking cursor.
 
-Not covered: the bonus for clearing a room, trophies, the final hideout guess, sound, and the
-puzzles in the SDL window (the test build is headless).
+Not covered: sound, and the puzzles in the SDL window (the test build is headless).
+
+### Full games (2026-12-24)
+
+`test/fullgame.py` plays 19 runs from sign-in to the end. It presses keys only, but reads the
+game's memory to know the answers and the hideout, so it proves the game can be finished, not how
+hard it is.
+
+- **Bug found and fixed:** after a game ended, "play again? Yes" left the game stuck. The game jumps
+  back to the sign-in with C's `setjmp`/`longjmp`, and the converted code returned to the wrong
+  place. File menu "Play Another Game" and "Start New Player" use the same jump. Fixed in
+  `patch_setjmp` (`tools/lift_full.py`) and `recomp_longjmp` (`runtime16.c`).
+- **Won:** one full game at each of the 8 ranks: all five rooms, all four code pieces, the right
+  hideout, trophy, and the score saved to disk. Also a customized game at the hardest level.
+- **Other endings:** wrong hideout, midnight, and a guess refused for too little evidence.
+- **After a game:** play again after a win and after a loss, and quit.
+- **Saving:** Exit and Save, restart, resume with the same clues, and win.
+- **Drill for Skill:** a set of 20 with all four kinds of sum.
+- **Against the original:** the winning ending in DOSBox runs in the same order. Still frames match
+  pixel for pixel; moving ones were caught at different moments, so they are not compared. The clock
+  showing "12:00 P.M." after a win is in the original too.
+
+Not covered: sound by ear, a whole game in the SDL window (only Start New Player was checked there),
+missed drill questions inside a game, the calculator's `*` and `/`, and CGA or Tandy graphics.
 
 ## How a key reaches the game
 

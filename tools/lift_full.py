@@ -332,6 +332,31 @@ OVERRIDES = {
 }
 
 
+# Borland setjmp/longjmp. The game returns to the sign-in ("Play again?", "Start New
+# Player") and to the game menu ("Play Another Game") by longjmp from deep calls. Lifted
+# calls are C calls, so the C stack has to unwind with the guest's: the call to setjmp
+# takes a C setjmp in the caller's own frame, and the iret that ends longjmp jumps to it.
+# Both setjmp calls are in fn_01B81, which never returns, so its frame is always live.
+SETJMP, LONGJMP, SETJMP_CALLER, SETJMP_CALLS = "fn_13705", "fn_1373E", "fn_01B81", 2
+
+
+def patch_setjmp(name, body):
+    n = body.count(f"{SETJMP}(cpu);")
+    if n != (SETJMP_CALLS if name == SETJMP_CALLER else 0):
+        raise ValueError(f"{name}: {n} setjmp calls, not as expected")
+    body = body.replace(f"{SETJMP}(cpu);", f"RECOMP_SETJMP(cpu, {SETJMP});")
+    if name == LONGJMP:
+        iret = "/* iret - return from interrupt */"
+        if body.count(iret) != 1:
+            raise ValueError(f"{name}: no single iret to patch")
+        body = body.replace(iret, "recomp_longjmp(cpu, _buf);", 1)
+        enter = f'RECOMP_ENTER("{name}");'
+        if body.count(enter) != 1:
+            raise ValueError(f"{name}: no entry to patch")
+        body = body.replace(enter, enter + "\n    uint32_t _buf = recomp_jmp_arg(cpu);", 1)
+    return body
+
+
 class X87Lifter(Lifter):
     """lift16's x87 table plus the opcodes ON.EXE uses that it lacks."""
     def _lift_x87(self, inst):
@@ -835,6 +860,7 @@ def main():
                 if io in ENTRY_HOOKS:
                     body = body.replace(f'RECOMP_ENTER("{name}");',
                                         f'RECOMP_ENTER("{name}");\n    {ENTRY_HOOKS[io]}(cpu);', 1)
+                body = patch_setjmp(name, body)
                 res["bodies"].append(body)
                 res["calls"] |= lifter.func_calls
                 res["lifted"] += 1

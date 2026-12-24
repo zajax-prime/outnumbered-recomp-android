@@ -629,6 +629,26 @@ void recomp_tick(CPU *cpu)
 #define CENSUS_N 4096
 static struct { const char *name; unsigned long n; } g_census[CENSUS_N];
 static int g_census_on;
+/* The game's setjmp/longjmp: one C jump buffer per guest buffer (it has two). */
+static struct { uint32_t buf; jmp_buf j; } g_jmps[4];
+static unsigned g_njmps;
+uint32_t recomp_jmp_arg(CPU *cpu)               /* first argument, a far pointer above the far return address */
+{
+    return ((uint32_t)mem_read16(cpu, cpu->ss, (uint16_t)(cpu->sp + 6)) << 4) + mem_read16(cpu, cpu->ss, (uint16_t)(cpu->sp + 4));
+}
+jmp_buf *recomp_jmp_slot(uint32_t buf)
+{
+    for (unsigned i = 0; i < g_njmps; i++) if (g_jmps[i].buf == buf) return &g_jmps[i].j;
+    if (g_njmps == sizeof g_jmps / sizeof *g_jmps) { fprintf(stderr, "[setjmp] too many jump buffers\n"); abort(); }
+    g_jmps[g_njmps].buf = buf; return &g_jmps[g_njmps++].j;
+}
+void recomp_longjmp(CPU *cpu, uint32_t buf)     /* registers are restored and ip/cs/flags pushed: do the iret, then unwind the C stack */
+{
+    (void)pop16(cpu); cpu->cs = pop16(cpu); cpu->flags = pop16(cpu);
+    for (unsigned i = 0; i < g_njmps; i++) if (g_jmps[i].buf == buf) longjmp(g_jmps[i].j, 1);
+    fprintf(stderr, "[setjmp] longjmp to a buffer never set: %05X\n", (unsigned)buf); abort();
+}
+
 const char *g_last_fn;
 void recomp_enter(const char *fn)
 {

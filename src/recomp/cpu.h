@@ -19,6 +19,7 @@
 
 #include <stdint.h>
 #include <string.h>
+#include <setjmp.h>
 
 /* ---------- Flag bits ---------- */
 #define FLAG_CF  0x0001  /* Carry */
@@ -651,6 +652,13 @@ void recomp_trace_dump(const char *why);
 #else
 #define RECOMP_ENTER(name) ((void)0)
 #endif
+
+/* The game's own setjmp/longjmp (tools/lift_full.py patch_setjmp). recomp_jmp_arg reads the
+ * buffer argument at the call, before the lifted function runs. */
+uint32_t recomp_jmp_arg(CPU *cpu);
+jmp_buf *recomp_jmp_slot(uint32_t buf);
+void recomp_longjmp(CPU *cpu, uint32_t buf);
+#define RECOMP_SETJMP(cpu, fn) do { jmp_buf *_j = recomp_jmp_slot(recomp_jmp_arg(cpu)); fn(cpu); (void)setjmp(*_j); } while (0)
 
 int cpu_alloc_mem(CPU *cpu);
 

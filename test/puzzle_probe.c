@@ -1,14 +1,14 @@
 /* Puzzle probe: opens chosen math puzzles through the game's own code path, answers them and
  * reports what happened. Test builds only (-DSSO_PUZZLE_PROBE=ON); driven by test/puzzles.py.
  *
- * SSO_PROBE="type,variant,level,seed,mode;..." where type 0-9, variant 0-1, level 0-3, seed 1-10
- * and mode is r (type the right answer), w (wrong answer first), m (miss: wrong three times) or
+ * SSO_PROBE="type,variant,sum,seed,pick,mode;..." where type 0-9, variant 0-1, sum 0-3 (add,
+ * divide, multiply, subtract), seed 1-10, pick 0-3 (the game's second random choice) and mode is r (type the right answer), w (wrong answer first), m (miss: wrong three times) or
  * c (let the calculator work it out: answer+3-3=). SSO_PROBE_OUT is a prefix for screenshots; unset = none.
  * One "PROBE ..." line per puzzle goes to stderr.
  *
  * It walks to the first room door, then points that room's objects at the wanted puzzle and
  * presses Up. Game state used (offsets in DGROUP):
- *   784A type   784C variant*5   784E level   7833+2t seed   5B9D+t level   5B93+t status
+ *   784A type   784C variant*5   784E sum   7833+2t seed   5B9D+t sum   5BA7+t pick   5B93+t status
  *   (1 open, 2 solved, 3 missed)   7847 right answer   5B78 calculator on   5BB1+t wrong tries */
 #include <stdint.h>
 #include <stdio.h>
@@ -16,6 +16,8 @@
 #include <string.h>
 #include "cpu.h"
 #include "ega.h"
+
+int play_on(void), play_key(void), play_raw(void); void play_enter(CPU *cpu, const char *fn), play_tick(CPU *cpu, uint64_t now);   /* play_probe.c, when SSO_PLAY is set */
 
 #define DG 0x13F3u
 #define ADDR(o) (((uint32_t)DG << 4) + (o))
@@ -25,8 +27,8 @@ static unsigned rd16(unsigned o) { return rd8(o) | rd8(o + 1) << 8; }
 static void wr8(unsigned o, unsigned v) { C->mem[ADDR(o)] = (uint8_t)v; }
 static void wr16(unsigned o, unsigned v) { wr8(o, v & 0xFF); wr8(o + 1, v >> 8); }
 
-typedef struct { int type, var, level, seed; char mode; } Job;
-static Job J[1000]; static int nj, cur;
+typedef struct { int type, var, sum, seed, pick; char mode; } Job;
+static Job J[4000]; static int nj, cur;
 enum { WAIT, HALL, DOOR, ROOM, OPENING, ASK, ANSWERED, VERDICT, LEAVING, DONE };
 static int st = WAIT, shot, tries, calc;
 static uint64_t t_st, now_ms, t_open;
@@ -43,7 +45,7 @@ static void snap(const char *tag)
 {
     if (!out) return;
     char n[300]; Job *j = &J[cur];
-    snprintf(n, sizeof n, "%st%dv%dl%ds%02d%c_%s.ppm", out, j->type, j->var, j->level, j->seed, j->mode, tag);
+    snprintf(n, sizeof n, "%st%dv%do%ds%02dp%d%c_%s.ppm", out, j->type, j->var, j->sum, j->seed, j->pick, j->mode, tag);
     ega_dump_ppm(n);
 }
 static void init(void)
@@ -51,14 +53,15 @@ static void init(void)
     static int done; if (done) return; done = 1;
     out = getenv("SSO_PROBE_OUT");
     const char *p = getenv("SSO_PROBE"); int n;
-    while (p && *p && nj < 1000) {
+    while (p && *p && nj < 4000) {
         Job *j = &J[nj];
-        if (sscanf(p, "%d,%d,%d,%d,%c%n", &j->type, &j->var, &j->level, &j->seed, &j->mode, &n) < 5) { fprintf(stderr, "PROBE bad job at: %.30s\n", p); exit(2); }
+        if (sscanf(p, "%d,%d,%d,%d,%d,%c%n", &j->type, &j->var, &j->sum, &j->seed, &j->pick, &j->mode, &n) < 6) { fprintf(stderr, "PROBE bad job at: %.30s\n", p); exit(2); }
         nj++; p += n; if (*p == ';') p++;
     }
 }
 int probe_key(void)
 {
+    if (play_on()) return play_key();
     init();
     if (kp >= kn || now_ms < key_at) return -1;
     key_at = now_ms + 60;
@@ -67,6 +70,7 @@ int probe_key(void)
 }
 int probe_raw(void)
 {
+    if (play_on()) return play_raw();
     if (!rawn || now_ms < raw_at) return -1;
     int c = raw[0]; memmove(raw, raw + 1, --rawn * sizeof *raw); raw_at = now_ms + 150;
     return c;
@@ -74,6 +78,7 @@ int probe_raw(void)
 /* Called on every guest function entry, before the function reads its state. */
 void probe_enter(CPU *cpu, const char *fn)
 {
+    if (play_on()) { play_enter(cpu, fn); return; }
     C = cpu; init();
     if (!nj || st == DONE) return;
     Job *j = &J[cur];
@@ -90,7 +95,7 @@ void probe_enter(CPU *cpu, const char *fn)
         for (int i = 0; i < 10; i++) wr8(0x5B93 + i, 1);
         for (int i = 0; i < 5; i++) wr16(0x7850 + 2 * i, 0);          /* never a completed room */
     } else if (!strcmp(fn, "fn_0D102")) {                    /* puzzle starts */
-        wr16(0x784A, j->type); wr8(0x5B9D + j->type, j->level); wr16(0x7833 + 2 * j->type, j->seed);
+        wr16(0x784A, j->type); wr8(0x5B9D + j->type, j->sum); wr8(0x5BA7 + j->type, j->pick); wr16(0x7833 + 2 * j->type, j->seed);
         wr8(0x5B90, j->var ? 3 : 0); wr8(0x5BB1 + j->type, 0);
         mods[0] = 0; tries = 0; t_open = now_ms; set(OPENING);
     } else if (!strcmp(fn, "fn_0EC32") && st == OPENING) set(ASK);     /* picture drawn, waiting for input */
@@ -102,6 +107,7 @@ static void answer(int a, char mode)
 }
 void probe_tick(CPU *cpu, uint64_t now)
 {
+    if (play_on()) { play_tick(cpu, now); return; }
     C = cpu; now_ms = now; init();
     if (!nj) return;
     uint64_t in = now > t_st ? now - t_st : 0; Job *j = &J[cur];
@@ -144,8 +150,8 @@ void probe_tick(CPU *cpu, uint64_t now)
     case VERDICT:
         if (in > 700 && !shot) {
             shot = 1; snap("v");
-            fprintf(stderr, "PROBE t=%d v=%d l=%d s=%d mode=%c answer=%d status=%u retried=%d calc=%u ms=%d mods=%s\n", j->type, j->var, j->level, j->seed,
-                    j->mode, ans, rd8(0x5B93 + j->type), tries, calc, (int)(now - t_open), mods);
+            fprintf(stderr, "PROBE t=%d v=%d o=%d s=%d p=%d mode=%c answer=%d status=%u retried=%d calc=%u ms=%d mods=%s\n", j->type, j->var, j->sum, j->seed,
+                    j->pick, j->mode, ans, rd8(0x5B93 + j->type), tries, calc, (int)(now - t_open), mods);
             type_key(0x1C0D); set(LEAVING); shot = 0;
         }
         break;
