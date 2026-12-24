@@ -136,9 +136,11 @@ Touch keys will use the same functions:
   takes about 380 ms, and the game keeps firing while the key is down until the keyboard's
   auto-repeat stops it. A pad has no auto-repeat (a 3 s hold fired 8 shots), so X sends one 340 ms
   pulse per press: one press, one shot.
-- **Tested** on a virtual pad (SDL's own), not yet on a real one. An earlier note here said `fullgame.py
-  --pad` passed 23 of 23 with only the digits typed as keys. That was wrong: the test let some other
-  presses skip the pad too. That is fixed; the full rerun is not finished yet. Ten 20 ms zapper taps gave
+- **Tested** on a virtual pad (SDL's own), not yet on a real one: `fullgame.py --pad` with every press on
+  the pad ended as expected in 22 of 24 runs. Ranks 4 and 7 ran out of game time; both then won twice
+  in a rerun. The test player is clumsy and has little time to spare at high ranks, by keyboard too: one
+  kind of hit costs 15 game minutes (`fn_0310C`). (Until 2026-12-24 the test let some presses skip the
+  pad, so earlier `--pad` results prove less.) Ten 20 ms zapper taps gave
   ten shots at 430, 500 and 710 ms apart; faster tapping cannot, because of the shot's length.
 - **Touch pad:** Android's UI thread must *not* call `fe_push_*`: each queue allows only
   one producer. JNI posts with `SDL_PushEvent()` (thread-safe) and `fe_run()` handles it.
@@ -228,7 +230,7 @@ Nothing has been sent upstream; that is the owner's decision.
 |---|---|---|
 | 1 | **Input layer (done 2026-12-24).** Move the queues into `input.c`, fix ordering, add a test. No new features | For a scripted key list, both queues' contents match the old code exactly, and the title-to-hall run still works |
 | 2 | **Gamepad on PC (done 2026-12-24, virtual pad only).** Moving, menus, zapper, decoder | With a virtual pad and no keyboard: sign in as an existing member, enter a room, zap, use the decoder. Ten 20 ms zapper taps give ten zaps |
-| 3 | **Pad-only numbers and names (built 2026-12-24; full-game rerun pending, no real pad yet).** On-screen picker | With no keyboard: create a member, answer a drill, solve one math challenge. Original mode shows no overlay and gives the same queue output as milestone 1 |
+| 3 | **Pad-only numbers and names (done 2026-12-24, virtual pad only).** On-screen picker | With no keyboard: create a member, answer a drill, solve one math challenge. Original mode shows no overlay and gives the same queue output as milestone 1 |
 | 4 | **Thor screen probe.** Tiny app with no game content | On the Thor: both displays listed with sizes, a bottom button tap reaches the top screen, and the top screen does not pause |
 | 5 | **Android, top screen.** arm64 app, file import, sound, built-in pad | On the Thor: import, reach the halls, hear sound, sleep and wake, save, relaunch and continue |
 | 6 | **Bottom-screen pad and full game** | On the Thor: one complete game won with no external keyboard, no new dispatch misses, all challenge types opened |
