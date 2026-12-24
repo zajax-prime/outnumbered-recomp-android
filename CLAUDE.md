@@ -1,0 +1,48 @@
+# OutNumbered! recomp: gamepad and Android fork
+
+Fork of FlapjackRetro/outnumbered-recomp, a native C conversion of the 1990 DOS game.
+Findings, input design and milestones: `docs/feasibility.md`. Upstream notes: `NOTES.md`.
+
+## Goal
+
+- PC: play the whole game on a gamepad, with no mouse or typing.
+- AYN Thor (Android 13, arm64): game on the top screen, touch number pad on the
+  bottom screen (1240x1080).
+- Keep an original mode that plays exactly like the DOS game.
+
+## Rules
+
+- **Never commit or push game files, generated C, or builds and screenshots containing
+  game content.** This repo is public. APKs and `sso` binaries contain game code.
+- Keep the game outside the repo folder.
+- Check the staged files before every commit and push: `git diff --cached --name-only`.
+- Work on a branch. No PRs or issues, and no contact with the upstream author.
+- If something fails or can't be tested, say so plainly.
+- Keep `LICENSE`, `NOTICE` and `third_party/ymfm/LICENSE` intact.
+
+## Build and test (Ubuntu 24.04, all verified)
+
+```
+sudo apt-get install build-essential cmake ninja-build libsdl2-dev xvfb xdotool imagemagick
+python3 tools/build.py --game /path/to/game     # fetches pcrecomp, lifts, builds build/sso
+ctest --test-dir build                          # x87 unit test only
+cmake -S . -B /tmp/hl -G Ninja -DSSO_SDL=OFF && ninja -C /tmp/hl    # headless; needs gen/
+```
+
+Run on a **copy** of the game, from a folder **outside the repo**: the game writes saves
+into its folder, and the runtime writes `work/` under the current directory.
+
+```
+cd /tmp/run && mkdir -p work
+xvfb-run -s "-screen 0 1280x960x24" env SDL_AUDIODRIVER=dummy SSO_SECONDS=10 \
+  SSO_FRAME=title.ppm /path/to/repo/build/sso /path/to/game-copy
+```
+
+`SSO_SECONDS` ends the run through a watchdog, so exit code 3 and a backtrace are normal.
+
+## Input facts
+
+- Exploring reads raw scan codes (`fe_push_raw`); menus and typing read the BIOS queue
+  (`fe_push_key`). New input must feed both.
+- Raw presses shorter than about 100 ms can be missed while exploring.
+- Scripted input: `SSO_KEYSEQ="enter@4000"` (BIOS), `SSO_RAWSEQ="4D@30000,CD@31500"` (raw).

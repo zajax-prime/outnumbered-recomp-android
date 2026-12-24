@@ -1,0 +1,171 @@
+# Feasibility: gamepad on PC, dual-screen on the AYN Thor
+
+Investigation only. No gamepad or Android code has been written.
+Evidence labels: **Tested** (run in this session), **Read** (from the source),
+**Unverified** (not proven; says what would prove it).
+
+## Verdict
+
+Both goals look practical. Nearly all input passes through two small queues in one
+file, and the generated C already builds and runs as 64-bit ARM code. The parts
+nobody has proven yet are the real Android build and the Thor's bottom screen.
+
+## Licence
+
+- The code is MIT (`LICENSE`, © 2026 FlapjackRetro): use, modify, publish and sell
+  are allowed if the copyright and permission notice stay in every copy.
+- `NOTICE` credits to keep: operation-neptune-recomp (MIT), pcrecomp (MIT, © 2026
+  sp00nz), ymfm (BSD 3-Clause, © 2021 Aaron Giles) and SDL2 (zlib). BSD also requires
+  ymfm's notice with binaries, so an app needs a licences screen.
+- **Neither the game nor its lifted C is licensed.** A built `sso` or APK contains
+  code derived from the game, so builds are for personal use and must not be shared.
+  This also rules out uploading builds from public CI.
+
+## What works now
+
+| Check | Result | Status |
+|---|---|---|
+| Game version | `SSO.EXE`, `TEMPLATE.GRA`, `MOCKET.DAT` match the README's SHA-256 values | Tested |
+| Lift and build | 575/575 functions, 0 lift errors; GCC 13.3, SDL2 2.30.0, Ubuntu 24.04 | Tested |
+| Unit test | `ctest`: 1/1 passes (x87 only; no input, video or game tests exist) | Tested |
+| Title screen | Drawn in a real SDL window under Xvfb; shows V 1.02 | Tested |
+| Keyboard, X11 to game | Story, sign-in, menus, halls, zapper, Game room, decoder, drill | Tested |
+| Typed answers | Drill: `12` typed for `0+12`, marked correct | Tested |
+| Name entry | Typed a new member name (7-character box) and started a game | Tested |
+| Dispatch misses | No new entries beyond the committed miss list | Tested |
+| arm64 code | Cross-built with GCC for aarch64 Linux (headless), run under qemu; six sampled frames, title to menus, byte-identical to x86 | Tested |
+| Sound | Non-silent output on SDL's dummy driver; nobody has listened to it | Partly tested |
+| Math challenges | Not reached here. `NOTES.md` says only Prize is Right is verified | Unverified |
+
+One known gap: the lifter reports 1 unresolved call target (`far_13F1_0004`).
+Upstream explains it as data decoded as code.
+
+## How a key reaches the game
+
+```
+SDL event -> fe_run()  [main thread, src/recomp/frontend_sdl.c]
+  |-- set1_of() -> fe_push_raw() -> g_rq --> recomp_tick() -> port 60h latch
+  |                                           -> run_guest_isr(9) -> fn_0BA6F
+  |                                           -> "key is held" flags in DGROUP
+  '-- on_keydown() / SDL_TEXTINPUT
+        -> fe_push_key() -> g_kq --> peek_key() -> bios_int16() -> fn_0BD20 / fn_0BD93
+```
+
+The right-hand side runs on the guest thread, in `src/recomp/runtime16.c`.
+**The game needs both paths**, depending on the screen:
+
+| Path | Used for | Evidence |
+|---|---|---|
+| Raw make/break codes | Walking, jumping, doors, zapper | `fn_070D7` polls held flags. BIOS-only Right and Space did nothing; raw codes worked |
+| BIOS key queue | Menus, typed answers, names, Tab, F1-F3, Esc, Enter | INT 16h wrappers above |
+
+Held flags: Space `433A`, Up `4334`, Left `4336`, Right `4338`, Home (flip left)
+`433C`, PgUp (flip right) `433E`. Ctrl+S toggles sound.
+
+**Short taps are lost.** The walking loop samples the flags about every 100 ms. Of three
+20 ms zapper taps one registered; of three 200 ms taps all did. A pad button or touch
+key therefore needs a minimum hold.
+
+## Input design
+
+Plug in **directly above the two queues**, on the SDL thread. Going higher (faking SDL
+keyboard events) splits one key over KEYDOWN and TEXTINPUT; going lower (writing game
+memory) would break original behaviour.
+
+New `src/recomp/input.c` / `input.h`:
+
+| Function (proposed) | Job |
+|---|---|
+| `input_key(key, down, source)` | The one entry point. Sends the raw make/break **and** the BIOS key |
+| `input_text(ch)` | Digits and letters: one complete key press |
+| `input_tick(now_ms)` | Holds short taps at least ~120 ms on the raw path; menu repeat for pads |
+| `input_release_all(source)` | On pad unplug, focus loss or app pause, so nobody walks forever |
+
+- **Keyboard:** the existing `SDL_KEYDOWN/UP/TEXTINPUT` branches of `fe_run()` stay as
+  they are and get no minimum hold, so original mode is untouched.
+- **Gamepad:** new `SDL_CONTROLLER*` branches in `fe_run()` call `input_key()`.
+  `SDL_Init` must also request `SDL_INIT_GAMECONTROLLER`.
+- **Touch pad:** Android's UI thread must *not* call `fe_push_*`: each queue allows only
+  one producer. JNI posts with `SDL_PushEvent()` (thread-safe) and `fe_run()` handles it.
+- **Repeats:** keep today's rule that a repeat enters the BIOS queue only when it is
+  empty; otherwise a held direction delays the zapper.
+
+Draft pad layout:
+
+| Pad | Key | Pad | Key |
+|---|---|---|---|
+| D-pad / stick | Arrows | Y | Tab (decoder) |
+| A | Enter | L1 / R1 | Home / PgUp (flips) |
+| X | Space (zapper) | Start / Select | F2 / F1 |
+| B | Esc | R3 | F3 |
+
+Up is both jump and door, as on DOS. The decoder has no Esc exit: choose TV Station.
+
+**Numbers and names need more than buttons.** Drill answers and the 7-letter name box
+need typed characters. With only a pad on PC, that means an on-screen picker drawn by
+`fe_run()` over the game's picture. On the Thor the bottom screen covers digits; names
+need letters too. The picker is opened by a button. Opening it automatically would mean
+reading game state, which has not been worked out.
+
+**Original mode** switches off pad, touch and overlays. Two current defaults already
+differ from a real EGA PC: Tandy music paired with EGA graphics, and a fixed 1991 date.
+Original mode should use `--speaker`; whether that is what "exactly like DOS" means is
+for the project owner to decide.
+
+## Android blockers, hardest first
+
+| # | Blocker | Detail | Fix |
+|---|---|---|---|
+| 1 | **Second screen** (hard, unverified) | SDL2's Android project (2.30.11 checked) drives one activity and has no second-display code. Not confirmed that the Thor exposes its bottom panel through `DisplayManager` | Android `Presentation` with plain Java buttons, set non-focusable so touches don't pause SDL. Prove with a small probe app first |
+| 2 | **No app project** (medium) | `CMakeLists.txt` builds an executable. Android needs `libmain.so`, a Gradle project, and SDL's `main` rename (`main.c` never includes `SDL.h`) | Separate `android/` folder; build SDL2 from source |
+| 3 | **File access** (medium) | The runtime uses `fopen`/`opendir` on a real folder, but Android's file picker returns URIs. Saves are written beside the game data | First run: pick the folder, copy to app-private storage, pass that path to `sso_set_game_dir()`. Add save export |
+| 4 | **Pause and resume** (medium) | The game runs on its own thread, so it keeps going when SDL's loop stops. Static state is not reset if the activity restarts in the same process | Park the guest in `recomp_tick()`; release keys; end the process on exit |
+| 5 | **Thread ordering on ARM** (easy, real bug) | `fe_pop_key()`/`fe_pop_raw()` read an entry with no barrier after checking the write index. ARM may reorder these; a stale key is possible. qemu would not reveal it | Acquire/release atomics |
+| 6 | **C library** (easy) | `portable.h` needs `backtrace()`, which Android has only from API 33. Android 13 is API 33, so this affects older devices only | Stub it, as Windows does |
+| 7 | **Debug output** (easy) | stderr is not visible on Android; miss files go to relative `work/`, which is not writable there | Send to logcat and app storage |
+| 8 | **Audio** (easy, unverified) | SDL2 handles it; the mixer uses only standard C++ and a pull callback. There is already 50 ms of deliberate delay plus a 1024-frame buffer | Listen and measure on the device |
+
+Not blockers:
+
+- **32/64-bit:** guest memory is a byte array with fixed-width types. x86-64 and arm64
+  gave identical frames.
+- **Compiler:** Clang is a supported upstream compiler; the only inline assembly is an
+  empty barrier. ARM's unsigned plain `char` caused no difference in the qemu run.
+- **Stack:** the 512 MB guest stack is reserved, not used up front, and worked under
+  qemu. Still to be checked on Android; a much smaller one probably suffices.
+- **Speed:** the guest is capped at 25 M instructions/s, far below what the Thor can do.
+
+### SDK and NDK here
+
+**Blocked at the time of writing.** `dl.google.com` returned 403 from this
+environment's network policy for the SDK index, the NDK and the command-line tools.
+Google's Maven index, Maven Central, Gradle and the SDL2 source were reachable, and
+Java is installed. So **no Android build has been attempted**; the arm64 result above
+uses GNU/Linux, not Android's C library. Allowing `dl.google.com` should be enough to
+try. No Android device is available here in any case.
+
+## Offer upstream or keep here
+
+Nothing has been sent upstream; that is the owner's decision.
+
+| Offer upstream | Keep here |
+|---|---|
+| Queue memory-ordering fix | Android project, JNI, file import |
+| Input layer and basic gamepad mapping | Thor bottom-screen pad |
+| Backtrace stub for older Android | On-screen digit/letter picker (offer later if wanted) |
+| Configurable path for miss files | Fork docs |
+| Broader ignore rules (`*.GRA`, `*.CGA`, `*.TGA` were not covered) | |
+
+## Milestones
+
+| # | Milestone | Pass if |
+|---|---|---|
+| 1 | **Input layer.** Move the queues into `input.c`, fix ordering, add a test. No new features | For a scripted key list, both queues' contents match the old code exactly, and the title-to-hall run still works |
+| 2 | **Gamepad on PC.** Moving, menus, zapper, decoder | With a virtual pad and no keyboard: sign in as an existing member, enter a room, zap, use the decoder. Ten 20 ms zapper taps give ten zaps |
+| 3 | **Pad-only numbers and names.** On-screen picker | With no keyboard: create a member, answer a drill, solve one math challenge. Original mode shows no overlay and gives the same queue output as milestone 1 |
+| 4 | **Thor screen probe.** Tiny app with no game content | On the Thor: both displays listed with sizes, a bottom button tap reaches the top screen, and the top screen does not pause |
+| 5 | **Android, top screen.** arm64 app, file import, sound, built-in pad | On the Thor: import, reach the halls, hear sound, sleep and wake, save, relaunch and continue |
+| 6 | **Bottom-screen pad and full game** | On the Thor: one complete game won with no external keyboard, no new dispatch misses, all challenge types opened |
+
+Milestone 4 does not depend on 1-3 and tests the biggest risk, so it can run at any
+time. It and 5-6 need the owner to install and try a build.

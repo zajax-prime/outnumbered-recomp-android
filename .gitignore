@@ -19,3 +19,43 @@ build-*/
 work/*.exe
 *.png
 *.wav
+
+# --- Android/gamepad fork: the repo is public, so keep all game content out ---
+# Game data (upper and lower case; EXE/DAT are covered above)
+*.[Gg][Rr][Aa]
+*.[Cc][Gg][Aa]
+*.[Tt][Gg][Aa]
+[Ss][Ss][Oo].[Ee][Xx][Ee]*
+*.[Dd][Aa][Tt]
+*.[Zz][Ii][Pp]
+game/
+game-private/
+# Generated code, unpacked images and memory dumps
+gen*/
+work/*
+!work/sso_misses.txt
+!work/sso_tmisses.txt
+# Builds and packages (an APK would contain the lifted game code)
+build*/
+*.[Aa][Pp][Kk]
+*.aab
+*.aar
+*.so
+*.o
+*.a
+.gradle/
+.cxx/
+local.properties
+*.jks
+*.keystore
+# Screenshots, video and sound captured from the game
+*.[Jj][Pp][Gg]
+*.[Jj][Pp][Ee][Gg]
+*.[Ww][Ee][Bb][Pp]
+*.[Gg][Ii][Ff]
+*.[Bb][Mm][Pp]
+*.[Mm][Pp]4
+*.[Pp][Nn][Gg]
+*.[Pp][Pp][Mm]
+*.[Ww][Aa][Vv]
+screenshots/
