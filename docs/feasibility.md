@@ -119,25 +119,32 @@ Plug in **directly above the two queues**, on the SDL thread. Going higher (faki
 keyboard events) splits one key over KEYDOWN and TEXTINPUT; going lower (writing game
 memory) would break original behaviour.
 
-`src/recomp/input.c` / `input.h` hold the queues (milestone 1). Still to add there:
+`src/recomp/input.c` holds the queues and turns buttons into keys; `gamepad_sdl.c` reads the pads.
+Touch keys will use the same functions:
 
-| Function (proposed) | Job |
+| Function | Job |
 |---|---|
-| `input_key(key, down, source)` | The one entry point. Sends the raw make/break **and** the BIOS key |
-| `input_text(ch)` | Digits and letters: one complete key press |
-| `input_tick(now_ms)` | Holds short taps at least ~120 ms on the raw path; menu repeat for pads |
-| `input_release_all(source)` | On pad unplug, focus loss or app pause, so nobody walks forever |
+| `input_key(raw, bios, down, source, now)` | The one entry point. Sends the raw make/break **and** the BIOS key |
+| `input_tick(now)` | Holds short taps for 120 ms on the raw path; repeats held arrows in menus (after 400 ms, then every 120 ms) |
+| `input_release_all(sources, now)` | On pad unplug or focus loss (later: app pause), so nobody walks forever |
 
 - **Keyboard:** the existing `SDL_KEYDOWN/UP/TEXTINPUT` branches of `fe_run()` stay as
   they are and get no minimum hold, so original mode is untouched.
-- **Gamepad:** new `SDL_CONTROLLER*` branches in `fe_run()` call `input_key()`.
-  `SDL_Init` must also request `SDL_INIT_GAMECONTROLLER`.
+- **Gamepad:** `fe_run()` passes `SDL_CONTROLLER*` events to `pad_event()`. Up to 4 pads, plugged in
+  at any time. `--no-pad` turns them off.
+- **Zapper:** measured in the game, 60-90 ms presses can get lost and 105 ms or more never did. A shot
+  takes about 380 ms, and the game keeps firing while the key is down until the keyboard's
+  auto-repeat stops it. A pad has no auto-repeat (a 3 s hold fired 8 shots), so X sends one 340 ms
+  pulse per press: one press, one shot.
+- **Tested** on a virtual pad (SDL's own), not yet on a real one: `fullgame.py --pad` passes 23 of 23
+  runs, including a win at every rank, with only the digits typed as keys. Ten 20 ms zapper taps gave
+  ten shots at 430, 500 and 710 ms apart; faster tapping cannot, because of the shot's length.
 - **Touch pad:** Android's UI thread must *not* call `fe_push_*`: each queue allows only
   one producer. JNI posts with `SDL_PushEvent()` (thread-safe) and `fe_run()` handles it.
 - **Repeats:** keep today's rule that a repeat enters the BIOS queue only when it is
   empty; otherwise a held direction delays the zapper.
 
-Draft pad layout:
+Pad layout:
 
 | Pad | Key | Pad | Key |
 |---|---|---|---|
@@ -216,7 +223,7 @@ Nothing has been sent upstream; that is the owner's decision.
 | # | Milestone | Pass if |
 |---|---|---|
 | 1 | **Input layer (done 2026-12-24).** Move the queues into `input.c`, fix ordering, add a test. No new features | For a scripted key list, both queues' contents match the old code exactly, and the title-to-hall run still works |
-| 2 | **Gamepad on PC.** Moving, menus, zapper, decoder | With a virtual pad and no keyboard: sign in as an existing member, enter a room, zap, use the decoder. Ten 20 ms zapper taps give ten zaps |
+| 2 | **Gamepad on PC (done 2026-12-24, virtual pad only).** Moving, menus, zapper, decoder | With a virtual pad and no keyboard: sign in as an existing member, enter a room, zap, use the decoder. Ten 20 ms zapper taps give ten zaps |
 | 3 | **Pad-only numbers and names.** On-screen picker | With no keyboard: create a member, answer a drill, solve one math challenge. Original mode shows no overlay and gives the same queue output as milestone 1 |
 | 4 | **Thor screen probe.** Tiny app with no game content | On the Thor: both displays listed with sizes, a bottom button tap reaches the top screen, and the top screen does not pause |
 | 5 | **Android, top screen.** arm64 app, file import, sound, built-in pad | On the Thor: import, reach the halls, hear sound, sleep and wake, save, relaunch and continue |

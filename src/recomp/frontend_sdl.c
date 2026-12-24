@@ -1,5 +1,6 @@
 /* SDL2 front end: window with the guest's screen, keyboard -> BIOS key queue. */
 #include "frontend.h"
+#include "gamepad_sdl.h"
 #include "runtime16.h"
 #include "audio.h"
 #include <SDL.h>
@@ -98,6 +99,7 @@ int fe_run(void (*start_guest)(void), volatile int *guest_done)
     SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "nearest");
     SDL_RenderSetLogicalSize(rd, 640, 480);       /* 4:3 letterbox: DOS pixels are not square */
     SDL_StartTextInput();
+    pad_init();
     SDL_AudioDeviceID adev = 0;
     {   /* AdLib + PC speaker mix; the callback pulls from audio.cpp. Failure just means no sound. */
         SDL_AudioSpec want, have; SDL_zero(want);
@@ -137,7 +139,9 @@ int fe_run(void (*start_guest)(void), volatile int *guest_done)
                 if (!rep_skip) for (const char *c = e.text.text; *c; c++) if ((unsigned char)*c < 128)
                     fe_push_key((scan_of_ascii(*c) << 8) | (unsigned char)*c);
             }
+            else pad_event(&e);
         }
+        pad_tick();
         if (vdiv > 1) {                            /* time-gate presents to ~60/s; keep polling input every ms in between */
             Uint64 nowc = SDL_GetPerformanceCounter();
             if (lastp && (double)(nowc - lastp) * 1000.0 / (double)SDL_GetPerformanceFrequency() < 1000.0 / 60.0 - 1.5) { SDL_Delay(1); continue; }

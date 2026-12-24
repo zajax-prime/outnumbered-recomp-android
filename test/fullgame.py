@@ -9,10 +9,13 @@ through the menus that jump back to the sign-in. Takes about 12 minutes; games r
 Each run gets its own copy of the game. In that copy the members in USERS.DAT are set to the wanted
 rank with no saved game, so the game folder needs a USERS.DAT with at least two members.
 The output folder gets screenshots with game content: keep it outside the repo.
+--pad presses everything except digits on a virtual gamepad. It needs the same build with SDL
+(-DSSO_SDL=ON) and adds runs of its own; no window opens.
 Exit code 0 only if every run ended as expected with nothing unconverted."""
 import argparse, os, re, shutil, struct, subprocess, sys, threading
 
 BAD = re.compile(r"\[tmpl\]|\[stub\]|\[DIV0\]|\[setjmp\]|UNIMPLEMENTED|[Nn]o function|dispatch miss|did not take the answer|no object|no door|\[watchdog\] time")
+PAD = {}
 RANKS = (0, 5000, 30000, 60000, 120000, 200000, 300000, 500000)
 REC = 0x91                                                      # bytes per member; score at +9, saved-game flag at +29h
 TITLE = "+4000 enter +700 enter +700 enter +700 enter +5000 "
@@ -35,7 +38,11 @@ CASES = [(f"win-rank{r}", r, START + "play:win", ["guess=right", "code=4 clues=4
     ("new-player", 0, START + "+3000 f2 down down down enter +1000 " + YES + "up up enter +1000 enter +2000 enter +2000 enter +2000 end", ["SCRIPT END"], 2),
     ("another-game", 0, START + "+3000 f2 down down enter +1000 " + YES + "enter +2000 enter +2000 enter +2000 end", ["SCRIPT END"], 2),
     ("drill", 0, MEMBER + "down down enter +1500 down right right right enter down enter down enter +500 up up up enter +2500 "
-     "drill20 +4000 enter +3000 f2 enter +1000 " + YES + "enter +2000 enter +4000 end", ["SCRIPT END drills=20"], 1),
+     "drill20 +9000 enter +4000 f2 enter +1000 " + YES + "enter +2000 enter +4000 end", ["SCRIPT END drills=20"], 1),
+]
+PAD_CASES = [                                                   # ten 20 ms taps: at any moment of a shot, and none lost or doubled
+    (f"pad-zaps-{gap}", 3, START + "+1500 " + f"zap +{gap} " * 10 + "+1500 end", ["shots=10 "], 1) for gap in (430, 500, 710)] + [
+    ("pad-decoder", 3, START + "+1500 tab +2500 end", ["decoder=1"], 1),
 ]
 
 
@@ -51,7 +58,7 @@ def users(path, rank):
 
 
 def play(sso, d, script, shots, secs):
-    env = dict(os.environ, SSO_KEYSEQ=" ", SSO_SECONDS=str(secs), SSO_PLAY="do:" + script, SSO_PROBE_COV=d + "/reached")
+    env = dict(os.environ, **PAD, SSO_KEYSEQ=" ", SSO_SECONDS=str(secs), SSO_PLAY="do:" + script, SSO_PROBE_COV=d + "/reached")
     if shots:
         env["SSO_PROBE_OUT"] = d + "/shot_"
     subprocess.run([sso, "game"], cwd=d, env=env, stdout=subprocess.DEVNULL, stderr=open(d + "/log", "w"))
@@ -62,13 +69,15 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("sso"); ap.add_argument("game"); ap.add_argument("out")
     ap.add_argument("--only", nargs="+", metavar="NAME"); ap.add_argument("--procs", type=int, default=20)
-    ap.add_argument("--no-shots", action="store_true")
+    ap.add_argument("--pad", action="store_true"); ap.add_argument("--no-shots", action="store_true")
     a = ap.parse_args()
     sso, out = os.path.abspath(a.sso), os.path.abspath(a.out)
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     if (out + os.sep).startswith(root + os.sep):
         sys.exit("choose an output folder outside the repo: it will hold game content")
-    cases = [c for c in CASES if not a.only or c[0] in a.only]
+    if a.pad:
+        PAD.update(SSO_PLAY_PAD="1", SDL_VIDEODRIVER="dummy", SDL_AUDIODRIVER="dummy", SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS="1")
+    cases = [c for c in CASES + PAD_CASES * a.pad if not a.only or c[0] in a.only]
     os.makedirs(out)                                            # never reuse or clear a folder
     results, slots = {}, threading.Semaphore(a.procs)
 
@@ -78,6 +87,8 @@ def main():
         users(uf, rank)
         with slots:
             log = play(sso, d, script, not a.no_shots, 1500)
+            if a.pad:
+                want = want + ["PAD attached", "gamepad 1:"]
             bad = [w for w in want if w not in log] + [x for x in log.splitlines() if BAD.search(x)]
             if log.count("exploring:") != games:
                 bad.append(f"{log.count('exploring:')} games started, expected {games}")

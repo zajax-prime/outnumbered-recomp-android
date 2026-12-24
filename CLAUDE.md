@@ -25,7 +25,7 @@ Findings, input design and milestones: `docs/feasibility.md`. Upstream notes: `N
 ```
 sudo apt-get install build-essential cmake ninja-build libsdl2-dev xvfb xdotool imagemagick
 python3 tools/build.py --game /path/to/game     # fetches pcrecomp, lifts, builds build/sso
-ctest --test-dir build                          # x87, key queues, keyboard events
+ctest --test-dir build                          # x87, key queues, keyboard and pad events
 cmake -S . -B /tmp/hl -G Ninja -DSSO_SDL=OFF && ninja -C /tmp/hl    # headless; needs gen/
 ```
 
@@ -43,6 +43,9 @@ about 12 minutes in real time. Same build and same rule about the output. `--onl
 ```
 python3 test/fullgame.py /tmp/probe/sso /path/to/game /tmp/games
 ```
+
+With `--pad` the same games are played on a virtual gamepad (all but the digits), plus zapper and
+decoder runs. That needs a probe build with SDL, i.e. without `-DSSO_SDL=OFF`; no window opens.
 
 Android compile check (NDK r27c from `dl.google.com`; compiles only, makes no APK):
 
@@ -74,4 +77,6 @@ xvfb-run -s "-screen 0 1280x960x24" env SDL_AUDIODRIVER=dummy SSO_SECONDS=10 \
 - Exploring reads raw scan codes (`fe_push_raw`); menus and typing read the BIOS queue
   (`fe_push_key`). New input must feed both.
 - Raw presses shorter than about 100 ms can be missed while exploring.
+- Pads: `gamepad_sdl.c` maps buttons, `input_key()` in `input.c` does the timing. The zapper key gets
+  one 340 ms pulse per press; why is explained there.
 - Scripted input: `SSO_KEYSEQ="enter@4000"` (BIOS), `SSO_RAWSEQ="4D@30000,CD@31500"` (raw).

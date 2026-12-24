@@ -30,3 +30,35 @@ void fe_push_key(int scan_ascii) { push(&g_keyq, scan_ascii); }
 int  fe_pop_raw(void) { return pop(&g_rawq); }
 int  fe_pop_key(void) { return pop(&g_keyq); }
 int  fe_keys_waiting(void) { return atomic_load_explicit(&g_keyq.w, memory_order_relaxed) != atomic_load_explicit(&g_keyq.r, memory_order_relaxed); }
+
+/* While exploring, the game looks at the "held" flags every 100 ms or so: 60-90 ms presses get lost,
+ * 105 ms and more never did. The zapper flag stays up until the key is released or repeats, and the
+ * game fires again about every 380 ms as long as it is up. One press must be one shot, so the zapper
+ * gets one pulse a little shorter than that, however long the button is held. It spans a shot that is
+ * already under way, so a tap during one still counts. */
+enum { ZAP = 0x39, HOLD_MS = 120, ZAP_MS = 340, REPEAT_DELAY_MS = 400, REPEAT_MS = 120 };
+static struct { int bios; uint8_t held, want, on; uint32_t since, repeat; } g_keys[128];     /* by raw code */
+int input_pad_enabled = 1;
+
+static void step(int raw, uint32_t now)
+{
+    if (g_keys[raw].on && now - g_keys[raw].since >= (raw == ZAP ? ZAP_MS : HOLD_MS)
+        && (!g_keys[raw].held || g_keys[raw].want || raw == ZAP)) { fe_push_raw(raw | 0x80); g_keys[raw].on = 0; }
+    if (!g_keys[raw].on && g_keys[raw].want) { fe_push_raw(raw); g_keys[raw].on = 1; g_keys[raw].want = 0; g_keys[raw].since = now; }
+    if ((raw == 0x48 || raw == 0x50 || raw == 0x4B || raw == 0x4D) && g_keys[raw].held && (int32_t)(now - g_keys[raw].repeat) >= 0) {
+        g_keys[raw].repeat = now + REPEAT_MS;
+        if (!fe_keys_waiting()) fe_push_key(g_keys[raw].bios);        /* no backlog, as for the keyboard */
+    }
+}
+void input_key(int raw, int scan_ascii, int down, int source, uint32_t now)
+{
+    unsigned before = g_keys[raw].held, bit = 1u << source;
+    g_keys[raw].held = (uint8_t)(down ? before | bit : before & ~bit);
+    if (down && !before) { g_keys[raw].bios = scan_ascii; g_keys[raw].want = 1; g_keys[raw].repeat = now + REPEAT_DELAY_MS; fe_push_key(scan_ascii); }
+    step(raw, now);
+}
+void input_tick(uint32_t now) { for (int raw = 0; raw < 128; raw++) step(raw, now); }
+void input_release_all(unsigned sources, uint32_t now)
+{
+    for (int raw = 0; raw < 128; raw++) { g_keys[raw].held &= (uint8_t)~sources; if (!g_keys[raw].held) g_keys[raw].want = 0; step(raw, now); }
+}

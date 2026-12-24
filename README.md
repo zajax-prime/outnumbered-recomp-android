@@ -85,7 +85,13 @@ speaker.
 The original, still-packed `SSO.EXE` is fine: the loader undoes EXEPACK and
 checks the image against the one the build was lifted from.
 
-Keyboard as on DOS (arrows, Enter, Space, Tab, Esc, F1-F3). The game writes its
+Keyboard as on DOS (arrows, Enter, Space, Tab, Esc, F1-F3).
+
+Gamepad: D-pad or left stick moves (up also jumps and opens doors), A = Enter, B = Esc,
+X = zapper, Y = decoder, L1/R1 = flip left/right, Start = File menu, Select = Help,
+R3 = Options. Numbers and names still need a keyboard. `--no-pad` ignores gamepads.
+
+The game writes its
 saves (`USERS.DAT`, `HISCORE.DAT`) back into the game folder.
 
 Debug environment variables (all optional): `SSO_TRACE=1` (DOS/BIOS calls and

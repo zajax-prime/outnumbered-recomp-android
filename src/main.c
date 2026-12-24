@@ -66,6 +66,7 @@ int main(int argc, char **argv)
             if (!strcmp(argv[i], "--speaker")) sso_sound_device = 0;
             else if (!strcmp(argv[i], "--tandy")) sso_sound_device = 1;
             else if (!strncmp(argv[i], "--mhz=", 6)) sso_mhz = (unsigned)atoi(argv[i] + 6);
+            else if (!strcmp(argv[i], "--no-pad")) input_pad_enabled = 0;
             else argv[o++] = argv[i];
         }
         argc = o; argv[argc] = NULL;
@@ -73,7 +74,8 @@ int main(int argc, char **argv)
     if (argc > 1 && (!strcmp(argv[1], "-h") || !strcmp(argv[1], "--help"))) {
         fprintf(stderr, "usage: %s [options] [game-dir]\n       %s [options] SSO.EXE [game-dir]\n"
                         "  --tandy    Tandy 3-voice sound (default)\n  --speaker  PC speaker\n"
-                        "  --mhz=N    guest speed cap, million instructions/s (default 25, 0 = unlimited)\n", argv[0], argv[0]);
+                        "  --mhz=N    guest speed cap, million instructions/s (default 25, 0 = unlimited)\n"
+                        "  --no-pad   ignore gamepads, keyboard only\n", argv[0], argv[0]);
         return 2;
     }
     if (argc > 1 && ends_with_exe(argv[1])) {

@@ -12,7 +12,7 @@
  *   room   solve one room and come back out, then go on with what follows the "|"
  * or a script, "do:word word ...", for menus: a key name (up down left right enter esc tab f1 f2 f3 bs),
  * =text to type, +N to wait N ms, drillN to answer N drill questions, "play:plan" to carry on as a plan,
- * "end" to stop. One screenshot is taken before every key.
+ * "zap" to fire (test pad only), "end" to stop. One screenshot is taken before every key.
  * SSO_PROBE_OUT is a prefix for screenshots, SSO_PROBE_COV a file for the functions reached.
  * "PLAY ..." lines on stderr say what happened. The run ends at the
  * "play again?" box, or goes on there with a second plan or script given after a "|". */
@@ -22,8 +22,16 @@
 #include <string.h>
 #include "cpu.h"
 #include "ega.h"
+#include "input.h"
 
 #define DG 0x13F3u
+#ifdef NO_PAD_PROBE                                      /* headless: no SDL, so no pad */
+static int pad_probe_on(void) { return 0; }
+static int pad_probe_key(int k) { (void)k; return 0; }
+static int pad_probe_raw(int c) { (void)c; return 0; }
+#else
+int pad_probe_on(void), pad_probe_key(int bios), pad_probe_raw(int code);        /* pad_probe.c: press it on a virtual gamepad */
+#endif
 static CPU *C;
 static unsigned rd8(unsigned o) { return C->mem[((uint32_t)DG << 4) + o]; }
 static unsigned rd16(unsigned o) { return rd8(o) | rd8(o + 1) << 8; }
@@ -31,7 +39,7 @@ static uint64_t now_ms, loop_at, busy_until, decide_at, last_log;
 static const char *plan, *out, *after;
 static int raw[16], rawn, keys[64], kn, kp, held; static uint64_t raw_at, key_at;
 static int started, drill, decoder, ending, over, ask, floor_dir = 1, matched, refused, early_done;
-static int npuz, ndrill, nzap, nlift, nenergy, nroom, nbox, right_guess = -1;
+static int npuz, ndrill, nzap, nshot, nlift, nenergy, nroom, nbox, right_guess = -1;
 static unsigned roomdone;                                /* bit per hall page */
 static const int DOOR[5] = { 1, 3, 6, 7, 8 };            /* decoder row -> hall page */
 
@@ -76,7 +84,7 @@ int play_raw(void)
 {
     if (!rawn || now_ms < raw_at) return -1;
     int c = raw[0]; memmove(raw, raw + 1, --rawn * sizeof *raw); raw_at = now_ms + (c & 0x80 ? 60 : 140);
-    return c;
+    return pad_probe_on() && pad_probe_raw(c) ? -1 : c;
 }
 static int codes(void) { int n = 0; for (int i = 0; i < 4; i++) n += !(rd8(0x5BCF + i) & 0x80); return n; }
 static int clues(int row) { int n = 0; for (int i = 0; i < 4; i++) n += !(rd8(0x5BBB + 4 * row + i) & 0x80); return n; }
@@ -94,7 +102,8 @@ void play_enter(CPU *cpu, const char *fn)
     if (!strcmp(fn, "fn_070D7")) {
         if (!started) { started = 1; status("exploring"); }
         loop_at = now_ms; drill = 0; if (decoder && !ending) decoder = 0;
-    } else if (!strcmp(fn, "fn_1373E")) started = 0;           /* longjmp: back to the sign-in or the game choice */
+    } else if (!strcmp(fn, "fn_03C37")) { if (rd16(0x6AFA) < 3 && rd8(0x5B91)) nshot++; }   /* a shot is fired */
+    else if (!strcmp(fn, "fn_1373E")) started = 0;           /* longjmp: back to the sign-in or the game choice */
     else if (!strcmp(fn, "fn_1108A")) { drill = 1; busy_until = now_ms + 350; }
     else if (!strcmp(fn, "fn_0D102")) { ask = 0; SAY("puzzle type %u sum %u", rd16(0x784A), rd8(0x5B9D + rd16(0x784A))); }
     else if (!strcmp(fn, "fn_0EC32")) { if (!ask) { ask = 1; busy_until = now_ms + 500; } }
@@ -241,9 +250,10 @@ static void script(void)
     while (*p == ' ') p++;
     while (*p && *p != ' ' && n < 63) w[n++] = *p++;
     w[n] = 0;
-    if (!n || !strcmp(w, "end")) { snap("last"); SAY("SCRIPT END drills=%d functions=%d", ndrill, ncov); exit(0); }
+    if (!n || !strcmp(w, "end")) { snap("last"); SAY("SCRIPT END drills=%d shots=%d page=%d hall=%d decoder=%d functions=%d", ndrill, nshot, rd16(0x6D56) / 0x26, rd8(0x11A6), decoder, ncov); exit(0); }
     if (w[0] == '+') { busy_until = now_ms + atoi(w + 1); return; }
     if (!strncmp(w, "drill", 5)) { left = atoi(w + 5); return; }
+    if (!strcmp(w, "zap")) { key(0x3920); return; }        /* a 20 ms tap of X on the test pad */
     if (!strncmp(w, "play:", 5)) { plan = strdup(w + 5); return; }
     snap(w[0] == '=' ? "type" : w);
     if (w[0] == '=') { for (int i = 1; w[i]; i++) key(w[i]); busy_until = now_ms + 600; return; }
@@ -254,6 +264,8 @@ void play_tick(CPU *cpu, uint64_t now)
 {
     static int ends; static uint64_t snap_at;
     C = cpu; now_ms = now;
+    /* a pad press goes out at once, not when the game next asks for a key; digits stay behind for play_key() */
+    if (pad_probe_on() && kp < kn && now >= key_at && pad_probe_key(keys[kp])) { key_at = now + 80; if (++kp == kn) kp = kn = 0; }
     if (ending && !over && now >= snap_at && ends < 60) { snap("end"); ends++; snap_at = now + 1500; }
     if (now < busy_until || kn || rawn) return;
     if (!strncmp(plan, "do:", 3)) { script(); return; }
@@ -267,7 +279,7 @@ void play_tick(CPU *cpu, uint64_t now)
     }
     if (!started) return;
     if (now - last_log > 60000) { last_log = now; status("minute"); }
-    if (ending) { if (now - decide_at > 3000) { decide_at = now; key(0x1C0D); } return; }
+    if (ending) { if (now - decide_at > 3000 && !fe_keys_waiting()) { decide_at = now; key(0x1C0D); } return; }
     if (rd16(0x4C6E)) { hold(0); puzzle(); return; }
     if (decoder) { do_decoder(); return; }
     if (drill) {

@@ -4,10 +4,13 @@
  * so a difference means that keyboard play has changed. No window, sound device or game is needed.
  *
  *   test_input_sdl EXPECTED     compare; exit code 0 = same
- *   test_input_sdl              print */
+ *   test_input_sdl              print
+ *   test_input_sdl --pad        check the gamepad instead: buttons and stick of a virtual pad, plugging
+ *   test_input_sdl --pad-off    the same presses with the pad switched off: nothing may arrive */
 #include <SDL.h>
 static int fake_poll(SDL_Event *e);
 #define SDL_PollEvent fake_poll
+#include "input.h"
 #include FRONTEND                                               /* src/recomp/frontend_sdl.c */
 #undef SDL_PollEvent
 
@@ -59,8 +62,10 @@ static void drain(void)
     if (any) { if (last > from) put("%s ... ", S[from].note); put("%s:%s\n", S[last].note, line); }
     from = at;
 }
+static int pad_poll(SDL_Event *e);
 static int fake_poll(SDL_Event *e)
 {
+    if (at < 0) return pad_poll(e);
     drain();
     if (at == ns) { done = 1; return 0; }
     Step *s = &S[at++]; memset(e, 0, sizeof *e); e->type = (Uint32)s->type;
@@ -71,9 +76,55 @@ static int fake_poll(SDL_Event *e)
 }
 static void no_guest(void) { }
 
+/* ---- gamepad: press things on SDL's virtual pad, 20 ms each, and look at the queues ---- */
+typedef struct { int what, val; const char *want; } PadStep;    /* what: button, 100/101 = left stick x/y, 200 = unplug, 201 = plug in, 202 = lose focus */
+static const PadStep PS[] = {
+    {0,1,0},{0,0,"raw 1C 9C bios 1C0D"}, {1,1,0},{1,0,"raw 01 81 bios 011B"}, {2,1,0},{2,0,"raw 39 B9 bios 3920"}, {3,1,0},{3,0,"raw 0F 8F bios 0F09"},
+    {4,1,0},{4,0,"raw 3B BB bios 3B00"}, {5,1,0},{5,0,""}, {6,1,0},{6,0,"raw 3C BC bios 3C00"}, {7,1,0},{7,0,""}, {8,1,0},{8,0,"raw 3D BD bios 3D00"},
+    {9,1,0},{9,0,"raw 47 C7 bios 4700"}, {10,1,0},{10,0,"raw 49 C9 bios 4900"},
+    {11,1,0},{11,0,"raw 48 C8 bios 4800"}, {12,1,0},{12,0,"raw 50 D0 bios 5000"}, {13,1,0},{13,0,"raw 4B CB bios 4B00"}, {14,1,0},{14,0,"raw 4D CD bios 4D00"},
+    {100,10000,""}, {100,-32000,0},{100,0,"raw 4B CB bios 4B00"}, {101,-32000,0},{101,0,"raw 48 C8 bios 4800"}, {101,32000,0},{101,0,"raw 50 D0 bios 5000"},
+    {100,32000,"raw 4D bios 4D00"}, {100,12000,""}, {14,1,"bios 4D00"}, {100,0,"bios 4D00"}, {14,0,"raw CD"},     /* wobble at the edge; stick and D-pad share a key, which repeats */
+    {100,32000,"raw 4D bios 4D00"}, {101,-32000,"raw 48 bios 4800"}, {202,0,"raw C8 CD"}, {100,0,0},{101,0,"raw 48 C8 bios 4800"},     /* a stick still held counts again once it moves */
+    {100,32000,"raw 4D bios 4D00"}, {200,0,"raw CD"}, {201,0,""}, {0,1,0},{0,0,"raw 1C 9C bios 1C0D"},
+};
+enum { NPS = sizeof PS / sizeof *PS };
+static SDL_Joystick *vj; static int vdev, pad_bad, pad_at = -1; static Uint32 pad_next; static int quiet;
+static void plug(void) { vdev = SDL_JoystickAttachVirtual(SDL_JOYSTICK_TYPE_GAMECONTROLLER, SDL_CONTROLLER_AXIS_MAX, SDL_CONTROLLER_BUTTON_MAX, 0); vj = SDL_JoystickOpen(vdev); if (!vj) { printf("no virtual pad: %s\n", SDL_GetError()); exit(2); } }
+static int pad_poll(SDL_Event *e)
+{
+    Uint32 now = SDL_GetTicks();
+    if (pad_at < 0) { SDL_InitSubSystem(SDL_INIT_JOYSTICK); plug(); pad_at = 0; pad_next = now + 100; return 0; }
+    if ((Sint32)(now - pad_next) < 0) return SDL_PollEvent(e);
+    if (pad_at && PS[pad_at - 1].want) {
+        char line[400] = ""; int n = 0, c;
+        for (const char *q = "rb"; *q; q++) for (int first = 1; (c = *q == 'r' ? fe_pop_raw() : fe_pop_key()) >= 0; first = 0)
+            n += snprintf(line + n, sizeof line - (size_t)n, first ? *q == 'r' ? "raw %02X" : n ? " bios %04X" : "bios %04X" : *q == 'r' ? " %02X" : " %04X", c);
+        const char *want = quiet ? "" : PS[pad_at - 1].want;
+        if (strcmp(line, want)) { printf("step %d (%d,%d): expected \"%s\", got \"%s\"\n", pad_at - 1, PS[pad_at - 1].what, PS[pad_at - 1].val, want, line); pad_bad++; }
+    }
+    if (pad_at == NPS) { done = 1; return 0; }
+    const PadStep *s = &PS[pad_at++]; pad_next = now + (!s->want ? 20 : s->what == 2 ? 390 : 170);     /* the zapper pulse is longer */
+    if (s->what < 100) SDL_JoystickSetVirtualButton(vj, s->what, (Uint8)s->val);
+    else if (s->what < 200) SDL_JoystickSetVirtualAxis(vj, s->what - 100, (Sint16)s->val);
+    else if (s->what == 200) { SDL_JoystickClose(vj); SDL_JoystickDetachVirtual(vdev); }
+    else if (s->what == 201) plug();
+    else { memset(e, 0, sizeof *e); e->type = SDL_WINDOWEVENT; e->window.event = SDL_WINDOWEVENT_FOCUS_LOST; return 1; }
+    return 0;
+}
+static int pad_main(int off)
+{
+    SDL_setenv("SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS", "1", 1);
+    quiet = off; input_pad_enabled = !off; at = -1;
+    fe_run(no_guest, &done);
+    printf("%d steps%s, %d wrong\n", pad_at, off ? " with --no-pad" : "", pad_bad);
+    return pad_bad || pad_at != NPS;
+}
+
 int main(int argc, char **argv)
 {
     SDL_setenv("SDL_VIDEODRIVER", "dummy", 1); SDL_setenv("SDL_AUDIODRIVER", "dummy", 1);
+    if (argc > 1 && !strncmp(argv[1], "--pad", 5)) return pad_main(!strcmp(argv[1], "--pad-off"));
     script();
     fe_run(no_guest, &done);
     if (at != ns) { fprintf(stderr, "the event loop did not run\n"); return 2; }
