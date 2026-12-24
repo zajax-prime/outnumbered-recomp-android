@@ -16,9 +16,21 @@ Findings, input design and milestones: `docs/feasibility.md`. Upstream notes: `N
   game content.** This repo is public. APKs and `sso` binaries contain game code.
 - Keep the game outside the repo folder.
 - Check the staged files before every commit and push: `git diff --cached --name-only`.
-- Work on a branch. No PRs or issues, and no contact with the upstream author.
+- Work on a branch (see Branches). No PRs or issues, and no contact with the upstream author.
 - If something fails or can't be tested, say so plainly.
 - Keep `LICENSE`, `NOTICE` and `third_party/ymfm/LICENSE` intact.
+
+## Branches
+
+- `main` is the working version. Work goes in when the automated tests pass, by fast-forward or merge.
+- One short-lived branch per piece of work, from `main`: `feature/<topic>`, `bugfix/<topic>` or
+  `docs/<topic>`. Delete it once merged. If a session starts on a generated name such as
+  `claude/<random>`, ask the owner to approve a proper name before pushing.
+- Never rewrite `main`. The original author's updates come in by merge:
+  `git remote add upstream https://github.com/FlapjackRetro/outnumbered-recomp.git`, fetch, merge
+  `upstream/main` on a branch, test. Never push to `upstream`.
+- Tag versions (`v0.1.0`) on `main` only after the owner has tried them on real hardware. Source only:
+  never attach builds.
 
 ## Build and test (Ubuntu 24.04, all verified)
 
