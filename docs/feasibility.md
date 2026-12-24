@@ -136,8 +136,9 @@ Touch keys will use the same functions:
   takes about 380 ms, and the game keeps firing while the key is down until the keyboard's
   auto-repeat stops it. A pad has no auto-repeat (a 3 s hold fired 8 shots), so X sends one 340 ms
   pulse per press: one press, one shot.
-- **Tested** on a virtual pad (SDL's own), not yet on a real one: `fullgame.py --pad` passes 23 of 23
-  runs, including a win at every rank, with only the digits typed as keys. Ten 20 ms zapper taps gave
+- **Tested** on a virtual pad (SDL's own), not yet on a real one. An earlier note here said `fullgame.py
+  --pad` passed 23 of 23 with only the digits typed as keys. That was wrong: the test let some other
+  presses skip the pad too. That is fixed; the full rerun is not finished yet. Ten 20 ms zapper taps gave
   ten shots at 430, 500 and 710 ms apart; faster tapping cannot, because of the shot's length.
 - **Touch pad:** Android's UI thread must *not* call `fe_push_*`: each queue allows only
   one producer. JNI posts with `SDL_PushEvent()` (thread-safe) and `fe_run()` handles it.
@@ -155,13 +156,16 @@ Pad layout:
 
 Up is both jump and door, as on DOS. The decoder has no Esc exit: choose TV Station.
 
-**Numbers and names need more than buttons.** Drill answers and the 7-letter name box
-need typed characters. With only a pad on PC, that means an on-screen picker drawn by
-`fe_run()` over the game's picture. On the Thor the bottom screen covers digits; names
-need letters too. The picker is opened by a button. Opening it automatically would mean
-reading game state, which has not been worked out.
+**Numbers and names** come from an on-screen picker (`picker.c`), opened by pressing the left stick
+(L3) and drawn by `fe_run()` over the strip under the game's picture. D-pad or stick chooses, A types,
+X deletes, Y changes between digits, capitals and small letters, Start is Enter, B closes.
 
-**Original mode** switches off pad, touch and overlays. Two current defaults already
+- That strip is also where the game says "That's right!" and gives hints, so Start hides the picker.
+- In a drill it reopens for the next question. The lifter adds one hook for this, at `fn_1108A`
+  (`ENTRY_HOOKS` in `tools/lift_full.py`); it only counts questions.
+- It hides time, energy and score while open.
+
+**Original mode** switches off pad, touch and overlays. Today that is `--no-pad`. Two current defaults already
 differ from a real EGA PC: Tandy music paired with EGA graphics, and a fixed 1991 date.
 Original mode should use `--speaker`; whether that is what "exactly like DOS" means is
 for the project owner to decide.
@@ -224,7 +228,7 @@ Nothing has been sent upstream; that is the owner's decision.
 |---|---|---|
 | 1 | **Input layer (done 2026-12-24).** Move the queues into `input.c`, fix ordering, add a test. No new features | For a scripted key list, both queues' contents match the old code exactly, and the title-to-hall run still works |
 | 2 | **Gamepad on PC (done 2026-12-24, virtual pad only).** Moving, menus, zapper, decoder | With a virtual pad and no keyboard: sign in as an existing member, enter a room, zap, use the decoder. Ten 20 ms zapper taps give ten zaps |
-| 3 | **Pad-only numbers and names.** On-screen picker | With no keyboard: create a member, answer a drill, solve one math challenge. Original mode shows no overlay and gives the same queue output as milestone 1 |
+| 3 | **Pad-only numbers and names (built 2026-12-24; full-game rerun pending, no real pad yet).** On-screen picker | With no keyboard: create a member, answer a drill, solve one math challenge. Original mode shows no overlay and gives the same queue output as milestone 1 |
 | 4 | **Thor screen probe.** Tiny app with no game content | On the Thor: both displays listed with sizes, a bottom button tap reaches the top screen, and the top screen does not pause |
 | 5 | **Android, top screen.** arm64 app, file import, sound, built-in pad | On the Thor: import, reach the halls, hear sound, sleep and wake, save, relaunch and continue |
 | 6 | **Bottom-screen pad and full game** | On the Thor: one complete game won with no external keyboard, no new dispatch misses, all challenge types opened |

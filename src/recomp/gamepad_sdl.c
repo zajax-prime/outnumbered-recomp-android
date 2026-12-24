@@ -1,6 +1,7 @@
-/* Gamepads: buttons and left stick become the keys the game knows. Up to 4 pads, plugged in at any time. */
+/* Gamepads: buttons and left stick become the keys the game knows; pressing the stick opens picker.c. Up to 4 pads, plugged in at any time. */
 #include "gamepad_sdl.h"
 #include "input.h"
+#include "picker.h"
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -34,6 +35,18 @@ void pad_init(void)
 
 static int slot_of(SDL_JoystickID id) { for (int i = 0; i < PADS; i++) if (g_pad[i].c && g_pad[i].id == id) return i; return -1; }
 
+/* what the buttons do while the picker is open; -1 = nothing */
+static int pick_of(int button)
+{
+    switch (button) {
+    case SDL_CONTROLLER_BUTTON_DPAD_UP: return PICK_UP; case SDL_CONTROLLER_BUTTON_DPAD_DOWN: return PICK_DOWN;
+    case SDL_CONTROLLER_BUTTON_DPAD_LEFT: return PICK_LEFT; case SDL_CONTROLLER_BUTTON_DPAD_RIGHT: return PICK_RIGHT;
+    case SDL_CONTROLLER_BUTTON_A: return PICK_TYPE; case SDL_CONTROLLER_BUTTON_X: return PICK_DELETE;
+    case SDL_CONTROLLER_BUTTON_Y: return PICK_PAGE; case SDL_CONTROLLER_BUTTON_START: return PICK_ENTER;
+    case SDL_CONTROLLER_BUTTON_B: case SDL_CONTROLLER_BUTTON_LEFTSTICK: return PICK_CLOSE;
+    default: return -1;
+    }
+}
 static void stick(int p)
 {
     int x = SDL_GameControllerGetAxis(g_pad[p].c, SDL_CONTROLLER_AXIS_LEFTX), y = SDL_GameControllerGetAxis(g_pad[p].c, SDL_CONTROLLER_AXIS_LEFTY);
@@ -44,7 +57,11 @@ static void stick(int p)
         if (ax > 0.414 * ay) d |= x < 0 ? 4 : 8;
     }
     int changed = d ^ g_pad[p].dirs; g_pad[p].dirs = d;
-    for (int i = 0; i < 4; i++) if (changed >> i & 1) input_key(MAP[i].raw, MAP[i].bios, d >> i & 1, 2 * p + 1, SDL_GetTicks());
+    for (int i = 0; i < 4; i++) if (changed >> i & 1) {          /* MAP and PICK_ both go up, down, left, right */
+        if (!(d >> i & 1)) picker_let_go(PICK_UP + i);
+        if (picker_is_open() && d >> i & 1) picker_press(PICK_UP + i, SDL_GetTicks());
+        else input_key(MAP[i].raw, MAP[i].bios, d >> i & 1, 2 * p + 1, SDL_GetTicks());
+    }
 }
 
 void pad_event(const SDL_Event *e)
@@ -61,14 +78,20 @@ void pad_event(const SDL_Event *e)
     case SDL_CONTROLLERDEVICEREMOVED:
         if ((p = slot_of(e->cdevice.which)) < 0) return;
         SDL_GameControllerClose(g_pad[p].c); g_pad[p].c = NULL;
-        input_release_all(3u << (2 * p), SDL_GetTicks());
         fprintf(stderr, "gamepad %d: unplugged\n", p + 1);
+        input_release_all(3u << (2 * p), SDL_GetTicks());
+        for (int i = 0; i < 4; i++) picker_let_go(PICK_UP + i);
+        for (p = 0; p < PADS && !g_pad[p].c; p++) ;
+        if (p == PADS) picker_press(PICK_CLOSE, SDL_GetTicks());        /* no pad left to close it with */
         return;
     case SDL_JOYDEVICEADDED:
         if (!SDL_IsGameController(e->jdevice.which)) fprintf(stderr, "gamepad: SDL has no button layout for \"%s\"; set SDL_GAMECONTROLLERCONFIG to use it\n", SDL_JoystickNameForIndex(e->jdevice.which));
         return;
     case SDL_CONTROLLERBUTTONDOWN: case SDL_CONTROLLERBUTTONUP:
         if ((p = slot_of(e->cbutton.which)) < 0) return;
+        if (e->type == SDL_CONTROLLERBUTTONUP) picker_let_go(pick_of(e->cbutton.button));
+        else if (picker_is_open()) { picker_press(pick_of(e->cbutton.button), SDL_GetTicks()); return; }
+        else if (e->cbutton.button == SDL_CONTROLLER_BUTTON_LEFTSTICK) { picker_open(SDL_GetTicks()); return; }
         for (unsigned i = 0; i < sizeof MAP / sizeof *MAP; i++) if (MAP[i].button == e->cbutton.button)
             input_key(MAP[i].raw, MAP[i].bios, e->type == SDL_CONTROLLERBUTTONDOWN, 2 * p, SDL_GetTicks());
         return;
@@ -76,7 +99,7 @@ void pad_event(const SDL_Event *e)
         if ((e->caxis.axis == SDL_CONTROLLER_AXIS_LEFTX || e->caxis.axis == SDL_CONTROLLER_AXIS_LEFTY) && (p = slot_of(e->caxis.which)) >= 0) stick(p);
         return;
     case SDL_WINDOWEVENT:
-        if (e->window.event == SDL_WINDOWEVENT_FOCUS_LOST) { input_release_all(0xFF, SDL_GetTicks()); for (p = 0; p < PADS; p++) g_pad[p].dirs = 0; }
+        if (e->window.event == SDL_WINDOWEVENT_FOCUS_LOST) { input_release_all(0xFF, SDL_GetTicks()); for (int i = 0; i < 4; i++) picker_let_go(PICK_UP + i); for (p = 0; p < PADS; p++) g_pad[p].dirs = 0; }
         return;
     }
 }
@@ -86,5 +109,5 @@ void pad_tick(void)
 #ifdef SSO_PUZZLE_PROBE
     pad_probe_tick();
 #endif
-    input_tick(SDL_GetTicks());
+    input_tick(SDL_GetTicks()); picker_tick(SDL_GetTicks());
 }

@@ -303,7 +303,9 @@ def jump_tables(data, hdr, insns, cs, lo, hi, io=None, infer=False):
 # Functions skipped by the lifter and supplied natively by the runtime
 # (same fn_XXXXX name, so callers and the dispatch table are unchanged).
 # Runtime hooks called at the entry of a lifted function (after its prologue).
-ENTRY_HOOKS = {}
+ENTRY_HOOKS = {
+    0x1108A: "sso_on_question",       # asks one drill question; the gamepad picker comes back for the next
+}
 
 # Sound device choice. The game decides "Tandy" from one byte, DGROUP:[4C62h] = 21h
 # (BIOS F000:C000), and uses it for: the music bank (fn_01B29: MOCKET.DAT 15E0h Tandy

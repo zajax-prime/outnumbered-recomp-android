@@ -77,15 +77,20 @@ static int fake_poll(SDL_Event *e)
 static void no_guest(void) { }
 
 /* ---- gamepad: press things on SDL's virtual pad, 20 ms each, and look at the queues ---- */
-typedef struct { int what, val; const char *want; } PadStep;    /* what: button, 100/101 = left stick x/y, 200 = unplug, 201 = plug in, 202 = lose focus */
+typedef struct { int what, val; const char *want; } PadStep;    /* what: button, 100/101 = left stick x/y, 200 = unplug, 201 = plug in, 202 = lose focus, 203 = a drill question */
 static const PadStep PS[] = {
     {0,1,0},{0,0,"raw 1C 9C bios 1C0D"}, {1,1,0},{1,0,"raw 01 81 bios 011B"}, {2,1,0},{2,0,"raw 39 B9 bios 3920"}, {3,1,0},{3,0,"raw 0F 8F bios 0F09"},
-    {4,1,0},{4,0,"raw 3B BB bios 3B00"}, {5,1,0},{5,0,""}, {6,1,0},{6,0,"raw 3C BC bios 3C00"}, {7,1,0},{7,0,""}, {8,1,0},{8,0,"raw 3D BD bios 3D00"},
+    {4,1,0},{4,0,"raw 3B BB bios 3B00"}, {5,1,0},{5,0,""}, {6,1,0},{6,0,"raw 3C BC bios 3C00"}, {8,1,0},{8,0,"raw 3D BD bios 3D00"},
     {9,1,0},{9,0,"raw 47 C7 bios 4700"}, {10,1,0},{10,0,"raw 49 C9 bios 4900"},
     {11,1,0},{11,0,"raw 48 C8 bios 4800"}, {12,1,0},{12,0,"raw 50 D0 bios 5000"}, {13,1,0},{13,0,"raw 4B CB bios 4B00"}, {14,1,0},{14,0,"raw 4D CD bios 4D00"},
     {100,10000,""}, {100,-32000,0},{100,0,"raw 4B CB bios 4B00"}, {101,-32000,0},{101,0,"raw 48 C8 bios 4800"}, {101,32000,0},{101,0,"raw 50 D0 bios 5000"},
     {100,32000,"raw 4D bios 4D00"}, {100,12000,""}, {14,1,"bios 4D00"}, {100,0,"bios 4D00"}, {14,0,"raw CD"},     /* wobble at the edge; stick and D-pad share a key, which repeats */
     {100,32000,"raw 4D bios 4D00"}, {101,-32000,"raw 48 bios 4800"}, {202,0,"raw C8 CD"}, {100,0,0},{101,0,"raw 48 C8 bios 4800"},     /* a stick still held counts again once it moves */
+    /* the picker: 5, 6, N, n, delete, Enter (which hides it) */
+    {7,1,0},{7,0,""}, {0,1,0},{0,0,"raw 06 86 bios 0635"}, {14,1,0},{14,0,""}, {0,1,0},{0,0,"raw 07 87 bios 0736"}, {3,1,0},{3,0,""}, {0,1,0},{0,0,"raw 31 B1 bios 314E"},
+    {0,1,0},{0,0,"raw 31 B1 bios 316E"}, {2,1,0},{2,0,"raw 0E 8E bios 0E08"}, {6,1,0},{6,0,"raw 1C 9C bios 1C0D"}, {11,1,0},{11,0,"raw 48 C8 bios 4800"},
+    {203,0,""}, {0,1,0},{0,0,"raw 06 86 bios 0635"}, {1,1,0},{1,0,""}, {203,0,""}, {0,1,0},{0,0,"raw 1C 9C bios 1C0D"},     /* back for the next question; B hides it without Esc */
+    {7,1,0},{7,0,""}, {100,-32000,0},{100,0,""}, {0,1,0},{0,0,"raw 05 85 bios 0534"}, {7,1,0},{7,0,""},                        /* by stick: 4 */
     {100,32000,"raw 4D bios 4D00"}, {200,0,"raw CD"}, {201,0,""}, {0,1,0},{0,0,"raw 1C 9C bios 1C0D"},
 };
 enum { NPS = sizeof PS / sizeof *PS };
@@ -109,6 +114,7 @@ static int pad_poll(SDL_Event *e)
     else if (s->what < 200) SDL_JoystickSetVirtualAxis(vj, s->what - 100, (Sint16)s->val);
     else if (s->what == 200) { SDL_JoystickClose(vj); SDL_JoystickDetachVirtual(vdev); }
     else if (s->what == 201) plug();
+    else if (s->what == 203) input_question_asked();
     else { memset(e, 0, sizeof *e); e->type = SDL_WINDOWEVENT; e->window.event = SDL_WINDOWEVENT_FOCUS_LOST; return 1; }
     return 0;
 }

@@ -89,7 +89,11 @@ Keyboard as on DOS (arrows, Enter, Space, Tab, Esc, F1-F3).
 
 Gamepad: D-pad or left stick moves (up also jumps and opens doors), A = Enter, B = Esc,
 X = zapper, Y = decoder, L1/R1 = flip left/right, Start = File menu, Select = Help,
-R3 = Options. Numbers and names still need a keyboard. `--no-pad` ignores gamepads.
+R3 = Options. `--no-pad` ignores gamepads.
+
+To type with a gamepad, press the left stick (L3). A picker appears under the picture: D-pad or
+stick chooses, A types, X deletes, Y switches between digits, capitals and small letters, Start is
+Enter and B closes it. In a drill it comes back by itself for the next question.
 
 The game writes its
 saves (`USERS.DAT`, `HISCORE.DAT`) back into the game folder.

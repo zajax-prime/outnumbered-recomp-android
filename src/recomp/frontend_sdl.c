@@ -1,6 +1,7 @@
 /* SDL2 front end: window with the guest's screen, keyboard -> BIOS key queue. */
 #include "frontend.h"
 #include "gamepad_sdl.h"
+#include "picker.h"
 #include "runtime16.h"
 #include "audio.h"
 #include <SDL.h>
@@ -50,19 +51,6 @@ void fe_submit_frame(const uint8_t *rgb, int w, int h)
     pthread_mutex_unlock(&g_fm);
 }
 
-/* US-layout set 1 scan codes for the keys games test via AH */
-static int scan_of_ascii(int c)
-{
-    static const char *row1 = "1234567890-=", *row2 = "qwertyuiop[]", *row3 = "asdfghjkl;'", *row4 = "zxcvbnm,./";
-    const char *p; c = (c >= 'A' && c <= 'Z') ? c + 32 : c;
-    if ((p = strchr(row1, c)) && c) return 0x02 + (int)(p - row1);
-    if ((p = strchr(row2, c)) && c) return 0x10 + (int)(p - row2);
-    if ((p = strchr(row3, c)) && c) return 0x1E + (int)(p - row3);
-    if ((p = strchr(row4, c)) && c) return 0x2C + (int)(p - row4);
-    if (c == ' ') return 0x39;
-    return 0;
-}
-
 static void on_keydown(SDL_Keysym ks)
 {
     switch (ks.sym) {
@@ -80,7 +68,7 @@ static void on_keydown(SDL_Keysym ks)
     if (ks.sym >= SDLK_F1 && ks.sym <= SDLK_F10) { fe_push_key((0x3B + (int)(ks.sym - SDLK_F1)) << 8); return; }
     /* Ctrl+letter has no TEXTINPUT; everything printable arrives as text */
     if ((ks.mod & KMOD_CTRL) && ks.sym >= SDLK_a && ks.sym <= SDLK_z)
-        fe_push_key((scan_of_ascii((int)ks.sym) << 8) | (int)(ks.sym - SDLK_a + 1));
+        fe_push_key((input_scan_of((int)ks.sym) << 8) | (int)(ks.sym - SDLK_a + 1));
 }
 
 static void audio_cb(void *ud, Uint8 *stream, int len)
@@ -137,7 +125,7 @@ int fe_run(void (*start_guest)(void), volatile int *guest_done)
             else if (e.type == SDL_KEYUP) { int c = set1_of(e.key.keysym.scancode); if (c) fe_push_raw(c | 0x80); }
             else if (e.type == SDL_TEXTINPUT) {
                 if (!rep_skip) for (const char *c = e.text.text; *c; c++) if ((unsigned char)*c < 128)
-                    fe_push_key((scan_of_ascii(*c) << 8) | (unsigned char)*c);
+                    fe_push_key((input_scan_of(*c) << 8) | (unsigned char)*c);
             }
             else pad_event(&e);
         }
@@ -160,6 +148,7 @@ int fe_run(void (*start_guest)(void), volatile int *guest_done)
         pthread_mutex_unlock(&g_fm);
         SDL_RenderClear(rd);
         if (tex) SDL_RenderCopy(rd, tex, NULL, NULL);
+        picker_draw(rd);
         SDL_RenderPresent(rd);                     /* vsync paces the loop */
         frames++;
         unsigned t = SDL_GetTicks();

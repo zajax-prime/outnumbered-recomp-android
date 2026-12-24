@@ -1,6 +1,7 @@
 /* The raw and BIOS key queues; see input.h. No SDL here, so every build and the unit test can use it. */
 #include "input.h"
 #include <stdatomic.h>
+#include <string.h>
 
 /* r and w only count up; an entry is at index % size. The release store publishes the entry together
  * with the new count and the acquire load on the other side sees both. Plain reads are enough on x86,
@@ -62,3 +63,27 @@ void input_release_all(unsigned sources, uint32_t now)
 {
     for (int raw = 0; raw < 128; raw++) { g_keys[raw].held &= (uint8_t)~sources; if (!g_keys[raw].held) g_keys[raw].want = 0; step(raw, now); }
 }
+
+/* US-layout set 1 scan codes for the keys games test via AH */
+int input_scan_of(int c)
+{
+    static const char *row1 = "1234567890-=", *row2 = "qwertyuiop[]", *row3 = "asdfghjkl;'", *row4 = "zxcvbnm,./";
+    const char *p; c = (c >= 'A' && c <= 'Z') ? c + 32 : c;
+    if ((p = strchr(row1, c)) && c) return 0x02 + (int)(p - row1);
+    if ((p = strchr(row2, c)) && c) return 0x10 + (int)(p - row2);
+    if ((p = strchr(row3, c)) && c) return 0x1E + (int)(p - row3);
+    if ((p = strchr(row4, c)) && c) return 0x2C + (int)(p - row4);
+    if (c == ' ') return 0x39;
+    return 0;
+}
+
+void input_tap(int raw, int scan_ascii, uint32_t now) { input_key(raw, scan_ascii, 1, 7, now); input_key(raw, scan_ascii, 0, 7, now); }
+void input_text(int ch, uint32_t now)
+{
+    int scan = input_scan_of(ch);
+    if (scan) input_tap(scan, scan << 8 | ch, now); else fe_push_key(ch);        /* + and *: as from the keyboard */
+}
+
+static atomic_uint g_questions;
+void input_question_asked(void) { atomic_fetch_add_explicit(&g_questions, 1, memory_order_relaxed); }
+unsigned input_questions(void) { return atomic_load_explicit(&g_questions, memory_order_relaxed); }

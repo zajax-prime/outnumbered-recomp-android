@@ -18,5 +18,10 @@ int  fe_pop_key(void);
 void input_key(int raw, int scan_ascii, int down, int source, uint32_t now_ms);
 void input_tick(uint32_t now_ms);                       /* call every frame */
 void input_release_all(unsigned sources, uint32_t now_ms);   /* bit mask: unplugged, or window left */
+void input_tap(int raw, int scan_ascii, uint32_t now_ms);     /* one short press; not for a key a button is holding */
+void input_text(int ch, uint32_t now_ms);               /* one typed character */
+int  input_scan_of(int ch);                             /* its scan code on a US keyboard, 0 = none */
+void input_question_asked(void);                        /* game thread: a drill question has come up */
+unsigned input_questions(void);                         /* how many so far */
 extern int input_pad_enabled;                           /* 0 = --no-pad */
 #endif

@@ -29,8 +29,9 @@
 static int pad_probe_on(void) { return 0; }
 static int pad_probe_key(int k) { (void)k; return 0; }
 static int pad_probe_raw(int c) { (void)c; return 0; }
+static int pad_probe_busy(void) { return 0; }
 #else
-int pad_probe_on(void), pad_probe_key(int bios), pad_probe_raw(int code);        /* pad_probe.c: press it on a virtual gamepad */
+int pad_probe_on(void), pad_probe_key(int bios), pad_probe_raw(int code), pad_probe_busy(void);        /* pad_probe.c: press it on a virtual gamepad */
 #endif
 static CPU *C;
 static unsigned rd8(unsigned o) { return C->mem[((uint32_t)DG << 4) + o]; }
@@ -76,7 +77,7 @@ int play_on(void) { static int on = -1; if (on < 0) { plan = getenv("SSO_PLAY");
     if (on && strchr(plan, '|')) { char *q = strdup(plan); plan = q; q = strchr(q, '|'); *q = 0; after = q + 1; } } return on; }
 int play_key(void)
 {
-    if (kp >= kn || now_ms < key_at) return -1;
+    if (pad_probe_on() || kp >= kn || now_ms < key_at) return -1;       /* on a pad, play_tick() presses them: nothing may go round it */
     key_at = now_ms + 80; int k = keys[kp++]; if (kp == kn) kp = kn = 0;
     return k;
 }
@@ -264,9 +265,10 @@ void play_tick(CPU *cpu, uint64_t now)
 {
     static int ends; static uint64_t snap_at;
     C = cpu; now_ms = now;
-    /* a pad press goes out at once, not when the game next asks for a key; digits stay behind for play_key() */
+    /* a pad press goes out at once, not when the game next asks for a key */
     if (pad_probe_on() && kp < kn && now >= key_at && pad_probe_key(keys[kp])) { key_at = now + 80; if (++kp == kn) kp = kn = 0; }
     if (ending && !over && now >= snap_at && ends < 60) { snap("end"); ends++; snap_at = now + 1500; }
+    if (pad_probe_on() && pad_probe_busy()) { if (busy_until < now + 300) busy_until = now + 300; return; }      /* typing with the picker takes a while */
     if (now < busy_until || kn || rawn) return;
     if (!strncmp(plan, "do:", 3)) { script(); return; }
     if (over) {

@@ -9,12 +9,12 @@ through the menus that jump back to the sign-in. Takes about 12 minutes; games r
 Each run gets its own copy of the game. In that copy the members in USERS.DAT are set to the wanted
 rank with no saved game, so the game folder needs a USERS.DAT with at least two members.
 The output folder gets screenshots with game content: keep it outside the repo.
---pad presses everything except digits on a virtual gamepad. It needs the same build with SDL
+--pad does everything on a virtual gamepad, typing with the on-screen picker. It needs the same build with SDL
 (-DSSO_SDL=ON) and adds runs of its own; no window opens.
 Exit code 0 only if every run ended as expected with nothing unconverted."""
 import argparse, os, re, shutil, struct, subprocess, sys, threading
 
-BAD = re.compile(r"\[tmpl\]|\[stub\]|\[DIV0\]|\[setjmp\]|UNIMPLEMENTED|[Nn]o function|dispatch miss|did not take the answer|no object|no door|\[watchdog\] time")
+BAD = re.compile(r"\[tmpl\]|\[stub\]|\[DIV0\]|\[setjmp\]|UNIMPLEMENTED|[Nn]o function|dispatch miss|did not take the answer|PAD |no object|no door|\[watchdog\] time")
 PAD = {}
 RANKS = (0, 5000, 30000, 60000, 120000, 200000, 300000, 500000)
 REC = 0x91                                                      # bytes per member; score at +9, saved-game flag at +29h
@@ -42,6 +42,9 @@ CASES = [(f"win-rank{r}", r, START + "play:win", ["guess=right", "code=4 clues=4
 ]
 PAD_CASES = [                                                   # ten 20 ms taps: at any moment of a shot, and none lost or doubled
     (f"pad-zaps-{gap}", 3, START + "+1500 " + f"zap +{gap} " * 10 + "+1500 end", ["shots=10 "], 1) for gap in (430, 500, 710)] + [
+    # the list is full: remove the first name, add one, then solve, drill and win as that member
+    ("pad-new-member", 0, TITLE + "enter +1500 enter +1500 enter +1500 left enter +2500 enter +2000 =Annxy +500 bs bs =a +500 enter +2500 "
+     "enter +2000 enter +2000 play:codes", ["guess=right", "puzzles=1"], 1),
     ("pad-decoder", 3, START + "+1500 tab +2500 end", ["decoder=1"], 1),
 ]
 
@@ -88,7 +91,7 @@ def main():
         with slots:
             log = play(sso, d, script, not a.no_shots, 1500)
             if a.pad:
-                want = want + ["PAD attached", "gamepad 1:"]
+                want = want + ["pad attached", "gamepad 1:"]
             bad = [w for w in want if w not in log] + [x for x in log.splitlines() if BAD.search(x)]
             if log.count("exploring:") != games:
                 bad.append(f"{log.count('exploring:')} games started, expected {games}")

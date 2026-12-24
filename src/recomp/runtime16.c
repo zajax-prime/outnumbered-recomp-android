@@ -629,6 +629,8 @@ void recomp_tick(CPU *cpu)
 #define CENSUS_N 4096
 static struct { const char *name; unsigned long n; } g_census[CENSUS_N];
 static int g_census_on;
+void sso_on_question(CPU *cpu) { (void)cpu; input_question_asked(); }
+
 /* The game's setjmp/longjmp: one C jump buffer per guest buffer (it has two). */
 static struct { uint32_t buf; jmp_buf j; } g_jmps[4];
 static unsigned g_njmps;
