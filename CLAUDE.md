@@ -1,7 +1,7 @@
 # OutNumbered! recomp: gamepad and Android fork
 
 Fork of FlapjackRetro/outnumbered-recomp, a native C conversion of the 1990 DOS game.
-Findings, input design and milestones: `docs/feasibility.md`. Upstream notes: `NOTES.md`.
+Findings, input design and milestones: `docs/feasibility.md`. Changes: `docs/CHANGELOG.md`. Upstream notes: `NOTES.md`.
 
 ## Goal
 
@@ -16,21 +16,30 @@ Findings, input design and milestones: `docs/feasibility.md`. Upstream notes: `N
   game content.** This repo is public. APKs and `sso` binaries contain game code.
 - Keep the game outside the repo folder.
 - Check the staged files before every commit and push: `git diff --cached --name-only`.
-- Work on a branch (see Branches). No PRs or issues, and no contact with the upstream author.
+- Work on a branch (see Branches and tags). No PRs or issues, and no contact with the upstream author.
 - If something fails or can't be tested, say so plainly.
 - Keep `LICENSE`, `NOTICE` and `third_party/ymfm/LICENSE` intact.
 
-## Branches
+## Branches and tags
 
-- `main` is the working version. Work goes in when the automated tests pass, by fast-forward or merge.
-- One short-lived branch per piece of work, from `main`: `feature/<topic>`, `bugfix/<topic>` or
-  `docs/<topic>`. Delete it once merged. If a session starts on a generated name such as
-  `claude/<random>`, ask the owner to approve a proper name before pushing.
-- Never rewrite `main`. The original author's updates come in by merge:
-  `git remote add upstream https://github.com/FlapjackRetro/outnumbered-recomp.git`, fetch, merge
-  `upstream/main` on a branch, test. Never push to `upstream`.
-- Tag versions (`v0.1.0`) on `main` only after the owner has tried them on real hardware. Source only:
-  never attach builds.
+Same way of working as the owner's `zr_freezone` project.
+
+- `main` holds finished milestones only. Never rewrite it.
+- Each milestone in `docs/feasibility.md` gets one branch from `main`, e.g. `milestone-4-thor-probe`.
+  Commit after each working step, with the checks passing. Push at the end of each session.
+- **Ask the owner before every merge to `main` and before every tag.** Merge with `git merge --no-ff`,
+  then delete the branch.
+- Small fixes outside a milestone: `bugfix/<topic>` or `docs/<topic>`, merged the same way. A change that
+  both `main` and a milestone need goes into `main` once, then `main` is merged into the milestone.
+- Tags are annotated and named: `v0.<milestone>-<name>`, e.g. `v0.2-gamepad`, set when the owner approves
+  the milestone. If it has anything to try, that is after they tried it on a real pad or the Thor.
+  Source only: never attach builds.
+- Update `docs/CHANGELOG.md` and the milestone table with each finished milestone.
+- The original author's updates come in on an `upstream-sync` branch: `git remote add upstream
+  https://github.com/FlapjackRetro/outnumbered-recomp.git`, fetch, merge `upstream/main`, test.
+  Never push to `upstream`.
+- If a session starts on a generated name such as `claude/<random>`, ask the owner to approve a proper
+  name before pushing.
 
 ## Build and test (Ubuntu 24.04, all verified)
 
