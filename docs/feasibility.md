@@ -28,7 +28,7 @@ bottom screen.
 |---|---|---|
 | Game version | `SSO.EXE`, `TEMPLATE.GRA`, `MOCKET.DAT` match the README's SHA-256 values | Tested |
 | Lift and build | 575/575 functions, 0 lift errors; GCC 13.3, SDL2 2.30.0, Ubuntu 24.04 | Tested |
-| Unit test | `ctest`: 1/1 passes (x87 only; no input, video or game tests exist) | Tested |
+| Unit test | `ctest`: 3/3 pass (x87, key queues, keyboard events) | Tested |
 | Title screen | Drawn in a real SDL window under Xvfb; shows V 1.02 | Tested |
 | Keyboard, X11 to game | Story, sign-in, menus, halls, zapper, Game room, decoder, drill | Tested |
 | Typed answers | Drill: `12` typed for `0+12`, marked correct | Tested |
@@ -91,11 +91,11 @@ missed drill questions inside a game, the calculator's `*` and `/`, and CGA or T
 
 ```
 SDL event -> fe_run()  [main thread, src/recomp/frontend_sdl.c]
-  |-- set1_of() -> fe_push_raw() -> g_rq --> recomp_tick() -> port 60h latch
+  |-- set1_of() -> fe_push_raw() -> raw queue --> recomp_tick() -> port 60h latch
   |                                           -> run_guest_isr(9) -> fn_0BA6F
   |                                           -> "key is held" flags in DGROUP
   '-- on_keydown() / SDL_TEXTINPUT
-        -> fe_push_key() -> g_kq --> peek_key() -> bios_int16() -> fn_0BD20 / fn_0BD93
+        -> fe_push_key() -> BIOS queue --> peek_key() -> bios_int16() -> fn_0BD20 / fn_0BD93
 ```
 
 The right-hand side runs on the guest thread, in `src/recomp/runtime16.c`.
@@ -119,7 +119,7 @@ Plug in **directly above the two queues**, on the SDL thread. Going higher (faki
 keyboard events) splits one key over KEYDOWN and TEXTINPUT; going lower (writing game
 memory) would break original behaviour.
 
-New `src/recomp/input.c` / `input.h`:
+`src/recomp/input.c` / `input.h` hold the queues (milestone 1). Still to add there:
 
 | Function (proposed) | Job |
 |---|---|
@@ -167,7 +167,7 @@ for the project owner to decide.
 | 2 | **No app project** (medium) | `CMakeLists.txt` builds an executable. Android needs `libmain.so`, a Gradle project, and SDL's `main` rename (`main.c` never includes `SDL.h`) | Separate `android/` folder; build SDL2 from source |
 | 3 | **File access** (medium) | The runtime uses `fopen`/`opendir` on a real folder, but Android's file picker returns URIs. Saves are written beside the game data | First run: pick the folder, copy to app-private storage, pass that path to `sso_set_game_dir()`. Add save export |
 | 4 | **Pause and resume** (medium) | The game runs on its own thread, so it keeps going when SDL's loop stops. Static state is not reset if the activity restarts in the same process | Park the guest in `recomp_tick()`; release keys; end the process on exit |
-| 5 | **Thread ordering on ARM** (easy, real bug) | `fe_pop_key()`/`fe_pop_raw()` read an entry with no barrier after checking the write index. ARM may reorder these; a stale key is possible. qemu would not reveal it | Acquire/release atomics |
+| 5 | **Thread ordering on ARM** (fixed) | The queues read an entry with no barrier after checking the write index, so ARM could hand over a stale key. ThreadSanitizer flagged the old queues and passes the new ones; not run on an ARM device | Done: acquire/release atomics in `input.c` |
 | 6 | **C library** (easy) | `portable.h` needs `backtrace()`, which Android has only from API 33 (confirmed: API 26 fails). The Thor's Android 13 is API 33 | Stub it, as Windows does |
 | 7 | **Debug output** (easy) | stderr is not visible on Android; miss files go to relative `work/`, which is not writable there | Send to logcat and app storage |
 | 8 | **Audio** (easy, unverified) | SDL2 handles it; the mixer uses only standard C++ and a pull callback. There is already 50 ms of deliberate delay plus a 1024-frame buffer | Listen and measure on the device |
@@ -215,7 +215,7 @@ Nothing has been sent upstream; that is the owner's decision.
 
 | # | Milestone | Pass if |
 |---|---|---|
-| 1 | **Input layer.** Move the queues into `input.c`, fix ordering, add a test. No new features | For a scripted key list, both queues' contents match the old code exactly, and the title-to-hall run still works |
+| 1 | **Input layer (done 2026-12-24).** Move the queues into `input.c`, fix ordering, add a test. No new features | For a scripted key list, both queues' contents match the old code exactly, and the title-to-hall run still works |
 | 2 | **Gamepad on PC.** Moving, menus, zapper, decoder | With a virtual pad and no keyboard: sign in as an existing member, enter a room, zap, use the decoder. Ten 20 ms zapper taps give ten zaps |
 | 3 | **Pad-only numbers and names.** On-screen picker | With no keyboard: create a member, answer a drill, solve one math challenge. Original mode shows no overlay and gives the same queue output as milestone 1 |
 | 4 | **Thor screen probe.** Tiny app with no game content | On the Thor: both displays listed with sizes, a bottom button tap reaches the top screen, and the top screen does not pause |

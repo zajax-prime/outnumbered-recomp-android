@@ -1,0 +1,471 @@
+# Written by test_input_sdl with the front end of commit e171301, before input.c existed. Do not regenerate it from newer code.
+down A: raw 1E
+up A: raw 9E
+down B: raw 30
+up B: raw B0
+down C: raw 2E
+up C: raw AE
+down D: raw 20
+up D: raw A0
+down E: raw 12
+up E: raw 92
+down F: raw 21
+up F: raw A1
+down G: raw 22
+up G: raw A2
+down H: raw 23
+up H: raw A3
+down I: raw 17
+up I: raw 97
+down J: raw 24
+up J: raw A4
+down K: raw 25
+up K: raw A5
+down L: raw 26
+up L: raw A6
+down M: raw 32
+up M: raw B2
+down N: raw 31
+up N: raw B1
+down O: raw 18
+up O: raw 98
+down P: raw 19
+up P: raw 99
+down Q: raw 10
+up Q: raw 90
+down R: raw 13
+up R: raw 93
+down S: raw 1F
+up S: raw 9F
+down T: raw 14
+up T: raw 94
+down U: raw 16
+up U: raw 96
+down V: raw 2F
+up V: raw AF
+down W: raw 11
+up W: raw 91
+down X: raw 2D
+up X: raw AD
+down Y: raw 15
+up Y: raw 95
+down Z: raw 2C
+up Z: raw AC
+down 1: raw 02
+up 1: raw 82
+down 2: raw 03
+up 2: raw 83
+down 3: raw 04
+up 3: raw 84
+down 4: raw 05
+up 4: raw 85
+down 5: raw 06
+up 5: raw 86
+down 6: raw 07
+up 6: raw 87
+down 7: raw 08
+up 7: raw 88
+down 8: raw 09
+up 8: raw 89
+down 9: raw 0A
+up 9: raw 8A
+down 0: raw 0B
+up 0: raw 8B
+down Return: raw 1C bios 1C0D
+up Return: raw 9C
+down Escape: raw 01 bios 011B
+up Escape: raw 81
+down Backspace: raw 0E bios 0E08
+up Backspace: raw 8E
+down Tab: raw 0F bios 0F09
+up Tab: raw 8F
+down Space: raw 39
+up Space: raw B9
+down -: raw 0C
+up -: raw 8C
+down =: raw 0D
+up =: raw 8D
+down [: raw 1A
+up [: raw 9A
+down ]: raw 1B
+up ]: raw 9B
+down \: raw 2B
+up \: raw AB
+down ;: raw 27
+up ;: raw A7
+down ': raw 28
+up ': raw A8
+down `: raw 29
+up `: raw A9
+down ,: raw 33
+up ,: raw B3
+down .: raw 34
+up .: raw B4
+down /: raw 35
+up /: raw B5
+down CapsLock: raw 3A
+up CapsLock: raw BA
+down F1: raw 3B bios 3B00
+up F1: raw BB
+down F2: raw 3C bios 3C00
+up F2: raw BC
+down F3: raw 3D bios 3D00
+up F3: raw BD
+down F4: raw 3E bios 3E00
+up F4: raw BE
+down F5: raw 3F bios 3F00
+up F5: raw BF
+down F6: raw 40 bios 4000
+up F6: raw C0
+down F7: raw 41 bios 4100
+up F7: raw C1
+down F8: raw 42 bios 4200
+up F8: raw C2
+down F9: raw 43 bios 4300
+up F9: raw C3
+down F10: raw 44 bios 4400
+up F10: raw C4
+down F11: raw 57
+up F11: raw D7
+down F12: raw 58
+up F12: raw D8
+down Insert: raw 52 bios 5200
+up Insert: raw D2
+down Home: raw 47 bios 4700
+up Home: raw C7
+down PageUp: raw 49 bios 4900
+up PageUp: raw C9
+down Delete: raw 53 bios 5300
+up Delete: raw D3
+down End: raw 4F bios 4F00
+up End: raw CF
+down PageDown: raw 51 bios 5100
+up PageDown: raw D1
+down Right: raw 4D bios 4D00
+up Right: raw CD
+down Left: raw 4B bios 4B00
+up Left: raw CB
+down Down: raw 50 bios 5000
+up Down: raw D0
+down Up: raw 48 bios 4800
+up Up: raw C8
+down Keypad Enter: raw 1C bios 1C0D
+up Keypad Enter: raw 9C
+down Keypad 1: raw 4F
+up Keypad 1: raw CF
+down Keypad 2: raw 50
+up Keypad 2: raw D0
+down Keypad 3: raw 51
+up Keypad 3: raw D1
+down Keypad 4: raw 4B
+up Keypad 4: raw CB
+down Keypad 5: raw 4C
+up Keypad 5: raw CC
+down Keypad 6: raw 4D
+up Keypad 6: raw CD
+down Keypad 7: raw 47
+up Keypad 7: raw C7
+down Keypad 8: raw 48
+up Keypad 8: raw C8
+down Keypad 9: raw 49
+up Keypad 9: raw C9
+down Keypad 0: raw 52
+up Keypad 0: raw D2
+down Left Ctrl: raw 1D
+up Left Ctrl: raw 9D
+down Left Shift: raw 2A
+up Left Shift: raw AA
+down Left Alt: raw 38
+up Left Alt: raw B8
+down Right Ctrl: raw 1D
+up Right Ctrl: raw 9D
+down Right Shift: raw 36
+up Right Shift: raw B6
+down Right Alt: raw 38
+up Right Alt: raw B8
+down ctrl A: raw 1E bios 1E01
+down ctrl B: raw 30 bios 3002
+down ctrl C: raw 2E bios 2E03
+down ctrl D: raw 20 bios 2004
+down ctrl E: raw 12 bios 1205
+down ctrl F: raw 21 bios 2106
+down ctrl G: raw 22 bios 2207
+down ctrl H: raw 23 bios 2308
+down ctrl I: raw 17 bios 1709
+down ctrl J: raw 24 bios 240A
+down ctrl K: raw 25 bios 250B
+down ctrl L: raw 26 bios 260C
+down ctrl M: raw 32 bios 320D
+down ctrl N: raw 31 bios 310E
+down ctrl O: raw 18 bios 180F
+down ctrl P: raw 19 bios 1910
+down ctrl Q: raw 10 bios 1011
+down ctrl R: raw 13 bios 1312
+down ctrl S: raw 1F bios 1F13
+down ctrl T: raw 14 bios 1414
+down ctrl U: raw 16 bios 1615
+down ctrl V: raw 2F bios 2F16
+down ctrl W: raw 11 bios 1117
+down ctrl X: raw 2D bios 2D18
+down ctrl Y: raw 15 bios 1519
+down ctrl Z: raw 2C bios 2C1A
+down ctrl 1: raw 02
+down ctrl 2: raw 03
+down ctrl 3: raw 04
+down ctrl 4: raw 05
+down ctrl 5: raw 06
+down ctrl 6: raw 07
+down ctrl 7: raw 08
+down ctrl 8: raw 09
+down ctrl 9: raw 0A
+down ctrl 0: raw 0B
+down ctrl Return: raw 1C bios 1C0D
+down ctrl Escape: raw 01 bios 011B
+down ctrl Backspace: raw 0E bios 0E08
+down ctrl Tab: raw 0F bios 0F09
+down ctrl Space: raw 39
+down ctrl -: raw 0C
+down ctrl =: raw 0D
+down ctrl [: raw 1A
+down ctrl ]: raw 1B
+down ctrl \: raw 2B
+down ctrl ;: raw 27
+down ctrl ': raw 28
+down ctrl `: raw 29
+down ctrl ,: raw 33
+down ctrl .: raw 34
+down ctrl /: raw 35
+down ctrl CapsLock: raw 3A
+down ctrl F1: raw 3B bios 3B00
+down ctrl F2: raw 3C bios 3C00
+down ctrl F3: raw 3D bios 3D00
+down ctrl F4: raw 3E bios 3E00
+down ctrl F5: raw 3F bios 3F00
+down ctrl F6: raw 40 bios 4000
+down ctrl F7: raw 41 bios 4100
+down ctrl F8: raw 42 bios 4200
+down ctrl F9: raw 43 bios 4300
+down ctrl F10: raw 44 bios 4400
+down ctrl F11: raw 57
+down ctrl F12: raw 58
+down ctrl Insert: raw 52 bios 5200
+down ctrl Home: raw 47 bios 4700
+down ctrl PageUp: raw 49 bios 4900
+down ctrl Delete: raw 53 bios 5300
+down ctrl End: raw 4F bios 4F00
+down ctrl PageDown: raw 51 bios 5100
+down ctrl Right: raw 4D bios 4D00
+down ctrl Left: raw 4B bios 4B00
+down ctrl Down: raw 50 bios 5000
+down ctrl Up: raw 48 bios 4800
+down ctrl Keypad Enter: raw 1C bios 1C0D
+down ctrl Keypad 1: raw 4F
+down ctrl Keypad 2: raw 50
+down ctrl Keypad 3: raw 51
+down ctrl Keypad 4: raw 4B
+down ctrl Keypad 5: raw 4C
+down ctrl Keypad 6: raw 4D
+down ctrl Keypad 7: raw 47
+down ctrl Keypad 8: raw 48
+down ctrl Keypad 9: raw 49
+down ctrl Keypad 0: raw 52
+down ctrl Left Ctrl: raw 1D
+down ctrl Left Shift: raw 2A
+down ctrl Left Alt: raw 38
+down ctrl Right Ctrl: raw 1D
+down ctrl Right Shift: raw 36
+down ctrl Right Alt: raw 38
+down shift A: raw 1E
+down shift B: raw 30
+down shift C: raw 2E
+down shift D: raw 20
+down shift E: raw 12
+down shift F: raw 21
+down shift G: raw 22
+down shift H: raw 23
+down shift I: raw 17
+down shift J: raw 24
+down shift K: raw 25
+down shift L: raw 26
+down shift M: raw 32
+down shift N: raw 31
+down shift O: raw 18
+down shift P: raw 19
+down shift Q: raw 10
+down shift R: raw 13
+down shift S: raw 1F
+down shift T: raw 14
+down shift U: raw 16
+down shift V: raw 2F
+down shift W: raw 11
+down shift X: raw 2D
+down shift Y: raw 15
+down shift Z: raw 2C
+down shift 1: raw 02
+down shift 2: raw 03
+down shift 3: raw 04
+down shift 4: raw 05
+down shift 5: raw 06
+down shift 6: raw 07
+down shift 7: raw 08
+down shift 8: raw 09
+down shift 9: raw 0A
+down shift 0: raw 0B
+down shift Return: raw 1C bios 1C0D
+down shift Escape: raw 01 bios 011B
+down shift Backspace: raw 0E bios 0E08
+down shift Tab: raw 0F bios 0F09
+down shift Space: raw 39
+down shift -: raw 0C
+down shift =: raw 0D
+down shift [: raw 1A
+down shift ]: raw 1B
+down shift \: raw 2B
+down shift ;: raw 27
+down shift ': raw 28
+down shift `: raw 29
+down shift ,: raw 33
+down shift .: raw 34
+down shift /: raw 35
+down shift CapsLock: raw 3A
+down shift F1: raw 3B bios 3B00
+down shift F2: raw 3C bios 3C00
+down shift F3: raw 3D bios 3D00
+down shift F4: raw 3E bios 3E00
+down shift F5: raw 3F bios 3F00
+down shift F6: raw 40 bios 4000
+down shift F7: raw 41 bios 4100
+down shift F8: raw 42 bios 4200
+down shift F9: raw 43 bios 4300
+down shift F10: raw 44 bios 4400
+down shift F11: raw 57
+down shift F12: raw 58
+down shift Insert: raw 52 bios 5200
+down shift Home: raw 47 bios 4700
+down shift PageUp: raw 49 bios 4900
+down shift Delete: raw 53 bios 5300
+down shift End: raw 4F bios 4F00
+down shift PageDown: raw 51 bios 5100
+down shift Right: raw 4D bios 4D00
+down shift Left: raw 4B bios 4B00
+down shift Down: raw 50 bios 5000
+down shift Up: raw 48 bios 4800
+down shift Keypad Enter: raw 1C bios 1C0D
+down shift Keypad 1: raw 4F
+down shift Keypad 2: raw 50
+down shift Keypad 3: raw 51
+down shift Keypad 4: raw 4B
+down shift Keypad 5: raw 4C
+down shift Keypad 6: raw 4D
+down shift Keypad 7: raw 47
+down shift Keypad 8: raw 48
+down shift Keypad 9: raw 49
+down shift Keypad 0: raw 52
+down shift Left Ctrl: raw 1D
+down shift Left Shift: raw 2A
+down shift Left Alt: raw 38
+down shift Right Ctrl: raw 1D
+down shift Right Shift: raw 36
+down shift Right Alt: raw 38
+text  : bios 3920
+text !: bios 0021
+text ": bios 0022
+text #: bios 0023
+text $: bios 0024
+text %: bios 0025
+text &: bios 0026
+text ': bios 2827
+text (: bios 0028
+text ): bios 0029
+text *: bios 002A
+text +: bios 002B
+text ,: bios 332C
+text -: bios 0C2D
+text .: bios 342E
+text /: bios 352F
+text 0: bios 0B30
+text 1: bios 0231
+text 2: bios 0332
+text 3: bios 0433
+text 4: bios 0534
+text 5: bios 0635
+text 6: bios 0736
+text 7: bios 0837
+text 8: bios 0938
+text 9: bios 0A39
+text :: bios 003A
+text ;: bios 273B
+text <: bios 003C
+text =: bios 0D3D
+text >: bios 003E
+text ?: bios 003F
+text @: bios 0040
+text A: bios 1E41
+text B: bios 3042
+text C: bios 2E43
+text D: bios 2044
+text E: bios 1245
+text F: bios 2146
+text G: bios 2247
+text H: bios 2348
+text I: bios 1749
+text J: bios 244A
+text K: bios 254B
+text L: bios 264C
+text M: bios 324D
+text N: bios 314E
+text O: bios 184F
+text P: bios 1950
+text Q: bios 1051
+text R: bios 1352
+text S: bios 1F53
+text T: bios 1454
+text U: bios 1655
+text V: bios 2F56
+text W: bios 1157
+text X: bios 2D58
+text Y: bios 1559
+text Z: bios 2C5A
+text [: bios 1A5B
+text \: bios 005C
+text ]: bios 1B5D
+text ^: bios 005E
+text _: bios 005F
+text `: bios 0060
+text a: bios 1E61
+text b: bios 3062
+text c: bios 2E63
+text d: bios 2064
+text e: bios 1265
+text f: bios 2166
+text g: bios 2267
+text h: bios 2368
+text i: bios 1769
+text j: bios 246A
+text k: bios 256B
+text l: bios 266C
+text m: bios 326D
+text n: bios 316E
+text o: bios 186F
+text p: bios 1970
+text q: bios 1071
+text r: bios 1372
+text s: bios 1F73
+text t: bios 1474
+text u: bios 1675
+text v: bios 2F76
+text w: bios 1177
+text x: bios 2D78
+text y: bios 1579
+text z: bios 2C7A
+text {: bios 007B
+text |: bios 007C
+text }: bios 007D
+text ~: bios 007E
+text ABC12: bios 1E41 3042 2E43 0231 0332
+text aéz: bios 1E61 2C7A
+down Up ... up Up: raw 48 48 48 48 39 06 B9 C8 bios 4800 3920
+repeat 5 ... text 5: raw 06 bios 0635
+down F1 ... up F10: raw 3B BB 3C BC 3D BD 3E BE 3F BF 40 C0 41 C1 42 C2 43 C3 44 C4 3B BB 3C BC 3D BD 3E BE 3F BF 40 C0 41 C1 42 C2 43 C3 44 C4 3B BB 3C BC 3D BD 3E BE 3F BF 40 C0 41 C1 42 C2 43 C3 44 C4 3B BB 3C BC 3D BD 3E BE 3F BF 40 C0 41 C1 42 C2 43 C3 44 C4 3B BB 3C BC 3D BD 3E BE 3F BF 40 C0 41 C1 42 C2 43 C3 44 C4 3B BB 3C BC 3D BD 3E BE 3F BF 40 C0 41 C1 42 C2 43 C3 44 C4 3B BB 3C BC 3D BD 3E BE bios 3B00 3C00 3D00 3E00 3F00 4000 4100 4200 4300 4400 3B00 3C00 3D00 3E00 3F00 4000 4100 4200 4300 4400 3B00 3C00 3D00 3E00 3F00 4000 4100 4200 4300 4400 3B00 3C00 3D00 3E00 3F00 4000 4100 4200 4300 4400 3B00 3C00 3D00 3E00 3F00 4000 4100 4200 4300 4400 3B00 3C00 3D00 3E00 3F00 4000 4100 4200 4300 4400 3B00 3C00 3D00 3E00
+down Return: raw 1C bios 1C0D
+up Return: raw 9C

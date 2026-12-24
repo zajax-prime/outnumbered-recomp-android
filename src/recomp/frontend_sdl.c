@@ -8,10 +8,6 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define KQ 64
-static int g_kq[KQ]; static volatile unsigned g_kr, g_kw;     /* single producer, single consumer */
-#define RQ 128
-static int g_rq[RQ]; static volatile unsigned g_rr, g_rw;
 static pthread_mutex_t g_fm = PTHREAD_MUTEX_INITIALIZER;
 static uint8_t g_frame[640 * 350 * 3]; static int g_fw, g_fh; static volatile int g_fnew;
 static volatile int g_quit;
@@ -19,11 +15,6 @@ static int g_audio_rate = 48000;
 
 int  fe_available(void) { return 1; }
 int  fe_quit_requested(void) { return g_quit; }
-void fe_push_key(int k) { if (g_kw - g_kr < KQ) { g_kq[g_kw % KQ] = k; __sync_synchronize(); g_kw++; } }
-int  fe_pop_key(void) { if (g_kr == g_kw) return -1; int k = g_kq[g_kr % KQ]; __sync_synchronize(); g_kr++; return k; }
-
-void fe_push_raw(int c) { if (g_rw - g_rr < RQ) { g_rq[g_rw % RQ] = c; __sync_synchronize(); g_rw++; } }
-int  fe_pop_raw(void) { if (g_rr == g_rw) return -1; int c = g_rq[g_rr % RQ]; __sync_synchronize(); g_rr++; return c; }
 
 /* SDL scancode -> set-1 make code (arrows/nav go out without the E0 prefix, like keypad keys with NumLock off) */
 static int set1_of(SDL_Scancode sc)
@@ -138,7 +129,7 @@ int fe_run(void (*start_guest)(void), volatile int *guest_done)
                 int c = set1_of(e.key.keysym.scancode); if (c) fe_push_raw(c);
                 /* Auto-repeat must not build a backlog in the INT 16h queue: a held Up would queue ~30 entries/s and
                  * a Space pressed meanwhile (fire!) waited behind them. Repeats only enter an empty queue. */
-                rep_skip = e.key.repeat && g_kw != g_kr;
+                rep_skip = e.key.repeat && fe_keys_waiting();
                 if (!rep_skip) on_keydown(e.key.keysym);
             }
             else if (e.type == SDL_KEYUP) { int c = set1_of(e.key.keysym.scancode); if (c) fe_push_raw(c | 0x80); }

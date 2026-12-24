@@ -25,7 +25,7 @@ Findings, input design and milestones: `docs/feasibility.md`. Upstream notes: `N
 ```
 sudo apt-get install build-essential cmake ninja-build libsdl2-dev xvfb xdotool imagemagick
 python3 tools/build.py --game /path/to/game     # fetches pcrecomp, lifts, builds build/sso
-ctest --test-dir build                          # x87 unit test only
+ctest --test-dir build                          # x87, key queues, keyboard events
 cmake -S . -B /tmp/hl -G Ninja -DSSO_SDL=OFF && ninja -C /tmp/hl    # headless; needs gen/
 ```
 
@@ -67,6 +67,10 @@ xvfb-run -s "-screen 0 1280x960x24" env SDL_AUDIODRIVER=dummy SSO_SECONDS=10 \
 
 ## Input facts
 
+- The two key queues are in `src/recomp/input.c`; SDL events become keys in `frontend_sdl.c`.
+  Each queue allows one producer thread and one consumer thread.
+- `test/input_expected.txt` records keyboard behaviour from before `input.c`. If `input_events`
+  fails, fix the code; do not regenerate the file.
 - Exploring reads raw scan codes (`fe_push_raw`); menus and typing read the BIOS queue
   (`fe_push_key`). New input must feed both.
 - Raw presses shorter than about 100 ms can be missed while exploring.
