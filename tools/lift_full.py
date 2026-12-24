@@ -399,6 +399,37 @@ def lift_modules(path, feedback):
                     return ins.offset + ins.length
             return None
 
+        def decode_mod(f, e):
+            """Decode one module function, stepping over its switch tables.
+
+            A linear decode runs through a table's bytes and comes out of step,
+            which loses the first instructions of the arm after it (Equipment
+            List: rows 0, 4 and 8 of the table drawing, module 06CAA).
+            Offsets and branch targets are left relative to f, as in a plain
+            decode. Returns (insns, jump tables for the Lifter)."""
+            insns = Decoder(mb[f:e], base_offset=f).decode_all()
+            jt, _, tmap, _, _ = jump_tables(mb, 0, insns, 0, f, e)
+            if not tmap:
+                return insns, jt
+            insns, pos = [], f
+            for ts, te in sorted(set(tmap.values())) + [(e, e)]:
+                if ts > pos:
+                    piece = Decoder(mb[pos:ts], base_offset=pos).decode_all()
+                    for x in piece:
+                        x.address = x.offset - f
+                        o = x.op1
+                        if o and o.type in (OpType.REL8, OpType.REL16):
+                            o.disp += pos - f
+                    insns += piece
+                pos = max(pos, te)
+            offs = {x.offset for x in insns}
+            for addr, arms in jt.items():
+                bad = [t for t in arms if t not in offs]
+                if bad:
+                    raise ValueError(f"switch at +{f + addr:X}: arms off an instruction boundary: "
+                                     f"{[hex(t) for t in bad]}")
+            return insns, jt
+
         work = {0} | {t - S for t in feedback if S <= t < E}
         funcs, done = {}, set()
         while work:
@@ -412,7 +443,7 @@ def lift_modules(path, feedback):
             e = fend(f, cap) or cap
             funcs[f] = e
             try:
-                insns = Decoder(mb[f:e], base_offset=f).decode_all()
+                insns, _ = decode_mod(f, e)
             except Exception:
                 continue
             for ins in insns:
@@ -433,13 +464,12 @@ def lift_modules(path, feedback):
             e = funcs[f]
             name = known[f]
             try:
-                insns = Decoder(mb[f:e], base_offset=f).decode_all()
+                insns, jt = decode_mod(f, e)
                 for ins in insns:
                     o = ins.op1
                     if o and o.type in (OpType.REL8, OpType.REL16):
                         t = (f + o.disp) & 0xFFFF
                         o.disp = t - f
-                jt, _, _, _, _ = jump_tables(mb, 0, insns, 0, f, e)
                 lifter = Lifter(hdr_size=0, known_funcs=known)
                 lifter.dispatch = True
                 lifter.far_base = 0

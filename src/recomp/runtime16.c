@@ -348,9 +348,15 @@ static int seq_key(void)
     const char *comma = strchr(at, ','); sp = comma ? comma + 1 : "";
     return k;
 }
+#ifdef SSO_PUZZLE_PROBE                         /* test/puzzle_probe.c */
+int probe_key(void); int probe_raw(void); void probe_enter(CPU *cpu, const char *fn); void probe_tick(CPU *cpu, uint64_t now);
+#endif
 static int peek_key(void)
 {
     if (g_pend >= 0) return g_pend;
+#ifdef SSO_PUZZLE_PROBE
+    { int k = probe_key(); if (k >= 0) { g_pend = k; return k; } }
+#endif
     { int k = seq_key(); if (k >= 0) { g_pend = k; return k; } }
     if (!g_keys) { g_keys = getenv("SSO_KEYS"); if (!g_keys) g_keys = ""; }
     if (g_keys[g_key_pos]) g_pend = (unsigned char)g_keys[g_key_pos++];
@@ -583,6 +589,9 @@ void recomp_tick(CPU *cpu)
     { static int md = -1; static uint64_t t0; if (md < 0) { const char *e = getenv("SSO_MEMDUMP_MS"); md = e ? atoi(e) : 0; t0 = now; }   /* debug: SSO_MEMDUMP_MS=n dumps 1 MB to work/mem.bin once */
       if (md > 0 && now - t0 >= (uint64_t)md) { md = 0; FILE *f = fopen("work/mem.bin", "wb"); if (f) { fwrite(cpu->mem, 1, 0x100000, f); fclose(f); fprintf(stderr, "[memdump] work/mem.bin\n"); } } }
     if (g_in_isr) return;
+#ifdef SSO_PUZZLE_PROBE
+    probe_tick(cpu, now);
+#endif
     /* Like the CPU, take no interrupt while the guest has them disabled (cli): the game's
      * sound code rewrites shared voice state under cli, and a timer ISR running the music
      * player in the middle of that wrote voice registers for channels that do not exist.
@@ -602,6 +611,9 @@ void recomp_tick(CPU *cpu)
     }
     if (g_vec_seg[9] != BIOS_SEG) {                      /* the game owns IRQ1: feed it raw make/break codes (arrow keys etc.) */
         int rc = fe_pop_raw();
+#ifdef SSO_PUZZLE_PROBE
+        if (rc < 0) rc = probe_raw();
+#endif
         { static const char *rs = (const char *)1; static uint64_t t0; static int pos;       /* SSO_RAWSEQ="4D@9000,CD@9600": hex scan code @ ms */
           if (rs == (const char *)1) { rs = getenv("SSO_RAWSEQ"); t0 = now; }
           if (rc < 0 && rs && rs[pos]) { unsigned c, ms; int n = 0;
@@ -621,6 +633,9 @@ const char *g_last_fn;
 void recomp_enter(const char *fn)
 {
     g_last_fn = fn;
+#ifdef SSO_PUZZLE_PROBE
+    if (g_cpu) probe_enter(g_cpu, fn);
+#endif
     static int dbg = -1;
     if (dbg < 0) dbg = getenv("SSO_DSWATCH") != NULL;
     if (dbg && g_cpu) {      /* SSO_DSWATCH: log DS changes with the last functions entered */
